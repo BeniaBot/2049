@@ -723,6 +723,20 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(cfg["active_profile"], 0)
         self.assertEqual(cfg["profiles"][0]["map"], {})
 
+    def test_kept_cheats_get_the_live_record_keys(self):
+        # a config from before 1.3, cheats kept: Mode 4 gets 4/8/1 - but a key
+        # the player already uses stays theirs
+        prof = g.default_config()["profiles"]
+        prof[3]["map"] = {"undo": pygame.K_8, "clean_stuck": pygame.K_c}
+        with open(g.CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump({"config_version": 3, "persist_cheats": True,
+                       "active_profile": 3, "profiles": prof}, f)
+        m = g.load_config()["profiles"][3]["map"]
+        self.assertEqual(m["undo"], pygame.K_8)
+        self.assertEqual((m.get("live_4096"), m.get("live_8192"), m.get("live_16384")),
+                         (pygame.K_4, None, pygame.K_1))
+        self.assertEqual(g.default_config()["profiles"][3]["map"]["live_8192"], pygame.K_8)
+
     def test_config_saved_with_a_bom_still_loads(self):
         # Notepad and PowerShell 5 write UTF-8 with a BOM
         with open(g.CONFIG_PATH, "w", encoding="utf-8-sig") as f:
@@ -820,6 +834,7 @@ class TestGameFlow(unittest.TestCase):
         gm.board = board(rows)
         gm.history = []
         gm._armed_clean = None
+        gm._live_target = None
         gm.won = False
         gm._board_changed("resync")
         self.settle()
@@ -1172,6 +1187,110 @@ class TestGameFlow(unittest.TestCase):
             gm.state = "game"
             gm.toast = None
             gm.cfg["active_profile"] = 3
+
+    def test_live_record_board_is_a_real_run_to_the_target(self):
+        # every size and target: the big tiles in a snake, a few small ones,
+        # room to move, a score that tiles like these really make - and a run
+        # of plain moves (no luck needed) that makes the target
+        from collections import deque
+        rng = random.Random(2)
+        for n in g.BOARD_SIZES:
+            for T in g.LIVE_TARGETS:
+                for _ in range(3):
+                    grid, score, moves = g.live_record_board(n, T, rng)
+                    flat = [v for r in grid for v in r]
+                    self.assertEqual(max(flat), T // 2)
+                    self.assertGreaterEqual(flat.count(0), 2)
+                    self.assertTrue(all(v == 0 or v & (v - 1) == 0 for v in flat))
+                    self.assertEqual(score % 4, 0)
+                    t = T.bit_length() - 1
+                    self.assertTrue(0.85 * (t - 1) * T / 2 < score < (t - 1) * T, score)
+                    self.assertTrue(sum(flat) / 3 < moves < sum(flat) / 1.8)
+                    b, _ = B.to_ranks(grid)
+                    seen, q, found = {b}, deque([(b, 0)]), None
+                    while q and found is None:
+                        x, dep = q.popleft()
+                        for d in B.DIRS:
+                            y, _ = B.move(x, n, d)
+                            if y is x or y in seen:
+                                continue
+                            if max(y) >= t:
+                                found = dep + 1
+                                break
+                            seen.add(y)
+                            if dep < 13 and len(seen) < 80000:
+                                q.append((y, dep + 1))
+                    self.assertIsNotNone(found, (n, T, grid))
+                    self.assertLessEqual(found, 13)
+
+    def test_live_record_key_jumps_to_a_ready_board(self):
+        gm = self.game
+        self.set_board([[2, 4, 0, 0], Z, Z, [0, 0, 0, 2]])
+        best = dict(gm.cfg["highscores"])
+        try:
+            random.seed(6)
+            self.key(pygame.K_4)                   # Mode 4: 4 = 4096
+            self.assertEqual(gm.board.max_tile(), 2048)
+            self.assertTrue(gm.won and gm.keep_going)        # no "you made 2048" now
+            self.assertTrue(gm.cheat_used_this_game)
+            self.assertEqual(gm.history, [])
+            self.assertGreater(gm.board.score, 30000)
+            self.assertGreater(gm._move_no, 1000)
+            self.assertIsNone(gm.toast)                      # no tell on screen
+            self.settle()
+            gm._flush_saves(force=True)
+            self.assertEqual(g.load_config()["highscores"], best)   # a cheat: best not saved
+            # on the way, new tiles land far from the big tile
+            g_ = gm.board.grid; n = gm.board.size
+            br, bc = max(((r, c) for r in range(n) for c in range(n)), key=lambda rc: g_[rc[0]][rc[1]])
+            for d in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN):
+                before = [r[:] for r in gm.board.grid]
+                self.key(d)
+                if gm.board.grid != before or gm.animating:
+                    break
+            at = gm.pending_spawn[2]
+            self.assertIsNotNone(at)
+            empt = gm.board.empty_cells()
+            far = max(abs(r - br) + abs(c - bc) for r, c in empt + [at])
+            self.assertEqual(abs(at[0] - br) + abs(at[1] - bc), far)
+            self.settle()
+            # 8 and 1 = 8192 and 16384
+            self.key(pygame.K_8); self.assertEqual(gm.board.max_tile(), 4096)
+            self.key(pygame.K_1); self.assertEqual(gm.board.max_tile(), 8192)
+            # a new game ends the help
+            gm.new_game(); self.assertIsNone(gm._live_target)
+        finally:
+            gm._live_target = None
+            self.set_board([[2, 0, 0, 0], Z, Z, Z])
+
+    def test_live_record_slots_on_the_refuge_screen(self):
+        gm = self.game
+        try:
+            for lang in ("he", "en"):
+                gm.cfg["language"] = lang
+                gm.enter_preferences()
+                gm.draw_preferences()
+                boxes = dict(gm.p_rows)
+                self.assertEqual(set(g.ACTION_KEYS) - set(boxes), set())
+                live = [boxes[a] for a in g.LIVE_ACTIONS]
+                xs = [r.x for r in live]
+                # smallest target first, in reading order
+                self.assertEqual(xs, sorted(xs, reverse=(lang == "he")))
+                for r in boxes.values():
+                    self.assertLessEqual(r.bottom, gm.H - 34)    # above the note line
+                # the two checkboxes share a row, and both still toggle
+                self.assertEqual(gm.p_persist.y, gm.p_countbest.y)
+                self.assertFalse(gm.p_persist.colliderect(gm.p_countbest))
+                # a slot takes a key like any assist; a key in use moves over
+                x, y = live[1].center; vs = gm.view_scale
+                gm.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": (x * vs, y * vs), "button": 1}))
+                self.assertEqual(gm.capturing_action, "live_8192")
+                self.key(pygame.K_9)
+                self.assertEqual(gm.profile()["map"]["live_8192"], pygame.K_9)
+                gm.profile()["map"]["live_8192"] = pygame.K_8
+                gm.cheat_dirty = False; gm.state = "game"
+        finally:
+            gm.cfg["language"] = "he"; gm.state = "game"; gm.capturing_action = None
 
     def test_resume_after_restart(self):
         self.set_board([[2, 4, 8, 16], Z, [0, 0, 4, 0], [0, 0, 0, 2]])

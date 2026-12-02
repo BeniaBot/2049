@@ -159,6 +159,8 @@ STRINGS = {
         "press_key":"\u05dc\u05d7\u05e5 \u05de\u05e7\u05e9...",
         "click_to_set":"\u05dc\u05d7\u05e5 \u05e2\u05dc \u05ea\u05d9\u05d1\u05d4 \u05d5\u05d0\u05d6 \u05e2\u05dc \u05de\u05e7\u05e9 \u05d1\u05de\u05e7\u05dc\u05d3\u05ea. Backspace \u05dc\u05e0\u05d9\u05e7\u05d5\u05d9.",
         "hold":"\u05d4\u05d7\u05d6\u05e7", "tap":"\u05dc\u05d7\u05d9\u05e6\u05d4", "none":"\u05dc\u05dc\u05d0",
+        "live_title":"\u05e9\u05d9\u05d0 \u05d1\u05dc\u05d9\u05d9\u05d1",
+        "live_detail":"\u05dc\u05d7\u05d9\u05e6\u05d4 \u2013 \u05e7\u05d5\u05e4\u05e6\u05d9\u05dd \u05dc\u05dc\u05d5\u05d7 \u05de\u05d5\u05db\u05df, \u05db\u05de\u05d4 \u05de\u05d4\u05dc\u05db\u05d9\u05dd \u05dc\u05e4\u05e0\u05d9 \u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05d2\u05d3\u05d5\u05dc (\u05d2\u05dd \u05d4\u05e0\u05d9\u05e7\u05d5\u05d3 \u05ea\u05d5\u05d0\u05dd)",
         "hebrew":"\u05e2\u05d1\u05e8\u05d9\u05ea", "english":"English",
         "mode_infinite":"\u05de\u05e6\u05d1 \u05d0\u05d9\u05e0\u05e1\u05d5\u05e4\u05d9",
         "mode_target":"\u05de\u05e6\u05d1 \u05e2\u05e6\u05d9\u05e8\u05d4 \u05d1-2048",
@@ -299,6 +301,8 @@ STRINGS = {
         "press_key":"Press a key...",
         "click_to_set":"Click a box, then press any key. Backspace to clear.",
         "hold":"hold", "tap":"tap", "none":"None",
+        "live_title":"Live record",
+        "live_detail":"Tap - a ready board, a few moves before the big tile",
         "hebrew":"\u05e2\u05d1\u05e8\u05d9\u05ea", "english":"English",
         "mode_infinite":"Infinite mode", "mode_target":"Stop-at-2048 mode",
         "sound_on":"Sound on", "sound_off":"Sound off",
@@ -375,7 +379,7 @@ STRINGS = {
         "updated_to":"Updated to version {v}",
         "preferences":"Preferences", "prefs_hint":"Advanced settings", "prefs_title":"Refuge of Cheats & Crooks",
         "prefs_sub":"Where everyone who isn't good enough on their own gathers",
-        "persist_cheats":"Keep cheats between sessions",
+        "persist_cheats":"Keep cheats next time",
         "count_best":"Count cheats in best",
         "credit":"Made by Claude \u2022 BeniaBot",
         "about":"About",
@@ -435,11 +439,53 @@ def shape_text(text):
             return text
     return text
 
-ACTION_KEYS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo"]
+# "Live record": a tap jumps to a ready board a few moves before this tile,
+# to "make history" in front of whoever sits next to you (live_record_board)
+LIVE_TARGETS = (4096, 8192, 16384)
+LIVE_ACTIONS = ["live_%d" % t for t in LIVE_TARGETS]
+ACTION_KEYS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo"] + LIVE_ACTIONS
 HOLD_ACTIONS = {"smart_spawn","force_2","force_4","spawn_corner"}
-TAP_ACTIONS  = {"clean_stuck","undo"}
+TAP_ACTIONS  = {"clean_stuck","undo"} | set(LIVE_ACTIONS)
 
 DIR_ARROWS = {"left":"←", "right":"→", "up":"↑", "down":"↓"}
+
+def live_record_board(n, target, rng=random):
+    """A board from a strong game, a few moves before `target`: the big tiles
+    in a snake from a corner (target/2, target/4, ... down to a pair of 4s),
+    the way good players build them. Merging the pair starts a run of merges
+    along the snake that ends in `target` - each move of it ordinary. A few
+    small tiles around, and a score and move count that tiles like these
+    would really have (about 1 new tile in 10 is a 4).
+    Returns (grid, score, moves)."""
+    t = target.bit_length() - 1
+    path = []                               # the snake, from the bottom-left
+    for rb in range(n):
+        cols = range(n) if rb % 2 == 0 else range(n - 1, -1, -1)
+        path += [(n - 1 - rb, c) for c in cols]
+    low = 2
+    while (t - low) + 1 > n * n - 5:        # room to move: 4x4 ends at 8s/16s for the big ones
+        low += 1
+    chain = [1 << k for k in range(t - 1, low - 1, -1)] + [1 << low]
+    grid = [[0] * n for _ in range(n)]
+    for (r, c), v in zip(path, chain):
+        grid[r][c] = v
+    rest = path[len(chain):]
+    empties = max(2, round(len(rest) * 0.3))
+    small = [2, 2, 2, 4, 4, 8, 16, 32, 64] if n > 4 else [2, 2, 4, 8]
+    for r, c in rng.sample(rest, len(rest) - empties):
+        grid[r][c] = rng.choice(small)
+    # one of the 8 corners/turns, so it is not always the same picture
+    for _ in range(rng.randrange(4)):
+        grid = [list(row) for row in zip(*grid[::-1])]
+    if rng.random() < 0.5:
+        grid = [row[::-1] for row in grid]
+    vals = [v for row in grid for v in row if v]
+    # a tile v built from 2s scores v*(log2 v - 1); every 4 that fell (1 in
+    # 10 new tiles; v/22 of them in v) saved 4 points
+    exp = sum(v * (v.bit_length() - 2) - 4 * v / 22 for v in vals if v >= 4)
+    score = int(exp * rng.uniform(0.985, 1.0)) // 4 * 4
+    moves = int(sum(vals) / 2.2 * rng.uniform(0.96, 1.04))
+    return grid, score, moves
 
 DRAG_MIN = 24       # logical px: a shorter drag is a click, not a move (= the web's swipe)
 
@@ -506,11 +552,16 @@ def default_config():
             {"map":{"clean_stuck":pygame.K_LSHIFT,"undo":pygame.K_LCTRL}},
             {"map":{"force_4":pygame.K_LSHIFT,"clean_stuck":pygame.K_c,
                     "undo":pygame.K_z,"spawn_corner":pygame.K_LALT,
-                    "smart_spawn":pygame.K_x}},
+                    "smart_spawn":pygame.K_x, **LIVE_DEFAULT_KEYS}},
         ],
     }
 
-CONFIG_VERSION = 3
+# the number row: never a game key, and each digit opens its target:
+# 4 -> 4096, 8 -> 8192, 1 -> 16384
+LIVE_DEFAULT_KEYS = {"live_4096": pygame.K_4, "live_8192": pygame.K_8,
+                     "live_16384": pygame.K_1}
+
+CONFIG_VERSION = 4
 
 # Legacy name->code map, to migrate old configs that stored key names.
 _LEGACY_KEYNAMES = {
@@ -622,6 +673,14 @@ def load_config():
             if old_version < 3:
                 cfg["profiles"] = default_config()["profiles"]
                 cfg["active_profile"] = 0
+            elif old_version < 4 and len(cfg["profiles"]) > 3:
+                # kept cheats from before 1.3: Mode 4 gets the live-record
+                # keys too, where the player has not used those keys
+                m = cfg["profiles"][3].get("map")
+                if isinstance(m, dict):
+                    for a, k in LIVE_DEFAULT_KEYS.items():
+                        if a not in m and k not in m.values():
+                            m[a] = k
         except Exception:
             pass
     return _sanitize_config(cfg)
@@ -1451,6 +1510,7 @@ class Game:
         self._tip_told = None          # the last tip the coach heard was really seen
         self._tip_since = 0.0
         self._armed_clean = None       # (tag, cell) - removed on next move
+        self._live_target = None       # the live-record assist, until made
         self._move_no = 0
         self._game_dirty = False
         self._game_saved_at = 0.0
@@ -1662,6 +1722,7 @@ class Game:
         self.pop_tiles = {}
         self.cheat_used_this_game = False   # fresh game, clean slate
         self._armed_clean = None
+        self._live_target = None
         self._move_no = 0
         if s1: self.pop_tiles[(s1[0],s1[1])] = 1.0
         if s2: self.pop_tiles[(s2[0],s2[1])] = 1.0
@@ -1694,6 +1755,7 @@ class Game:
         self.cheat_used_this_game = bool(st.get("cheat_used", False))
         self._move_no = int(st.get("moves", 0))
         self._armed_clean = None
+        self._live_target = None
         self._board_changed("new")
         return True
 
@@ -1829,6 +1891,8 @@ class Game:
         at = None
         if smart:
             at, fv = self._smart_spawn_choice(fv, pe)
+        elif self._live_target and self.board.max_tile() < self._live_target:
+            at = self._far_cell()        # the live record: nothing lands on the chain
         self.pending_spawn = (fv, pe, at)
         n = self.board.size
         moved = {}
@@ -1838,6 +1902,21 @@ class Game:
             fr, to = a["from"], a["to"]
             moved[fr[0] * n + fr[1]] = (to[0] * n + to[1], a["merged"])
         self._pending_move = (brain.NAME_TO_DIR[direction], moved, cheated)
+
+    def _far_cell(self):
+        """During a live record: an empty cell as far as can be from the
+        biggest tile, so a new tile never blocks the run of merges (measured:
+        a player who sees the run then reaches the target ~98%, ~93% with
+        luck). Tiles keep landing in the open, so nothing looks odd."""
+        g, n = self.board.grid, self.board.size
+        br, bc = max(((r, c) for r in range(n) for c in range(n)),
+                     key=lambda rc: g[rc[0]][rc[1]])
+        cells = self.board.empty_cells()
+        if not cells:
+            return None
+        far = max(abs(r - br) + abs(c - bc) for r, c in cells)
+        return random.choice([(r, c) for r, c in cells
+                              if abs(r - br) + abs(c - bc) == far])
 
     def _smart_spawn_choice(self, fv, prefer_edge):
         """Where and what the 'exactly what you need' tile should be."""
@@ -2040,6 +2119,9 @@ class Game:
 
     def do_tap_action(self, action):
         self._finish_now()
+        if action in LIVE_ACTIONS:
+            self.live_record(int(action[5:]))
+            return
         if action == "undo":
             if self.history:
                 self.board = self.history.pop(); self.pop_tiles = {}
@@ -2939,9 +3021,10 @@ class Game:
             s = s[:-1]
         return font.render(self.shape((s + ell) if s else ell), True, color)
 
-    def _pref_checkbox(self, y, label, on, rtl):
-        """Draw a compact checkbox row; returns the clickable box Rect."""
-        row = pygame.Rect(24, y, self.W-48, 38)
+    def _pref_checkbox(self, y, label, on, rtl, x=24, w=None):
+        """Draw a compact checkbox row; returns the clickable Rect (the
+        whole row - the label too)."""
+        row = pygame.Rect(x, y, w or self.W-48, 38)
         self.screen.card((243, 236, 225), row, radius=10, shadow=False)
         cb = 22
         pl = self.f_tiny.render(self.shape(label), True, TEXT_DARK)
@@ -2955,7 +3038,49 @@ class Game:
         if on:
             ck = self.f_tiny.render("\u2713", True, TEXT_LIGHT)
             self.screen.blit(ck, ck.get_rect(center=box.center))
-        return box
+        return row
+
+    def _draw_live_card(self, y, row_h, rtl):
+        """The live-record assist: one card, a key box for each target (the
+        target written over its box)."""
+        L = self.L
+        row = pygame.Rect(24, y, self.W-48, row_h)
+        self.screen.card((243, 236, 225), row, radius=12, shadow=True)
+        bw, gap = 64, 8
+        boxes_w = len(LIVE_ACTIONS) * bw + (len(LIVE_ACTIONS) - 1) * gap
+        bx0 = 34 if rtl else self.W - 40 - boxes_w
+        avail = self.W - 40 - boxes_w - 24 - 16
+        order = LIVE_ACTIONS[::-1] if rtl else LIVE_ACTIONS   # smallest first, in reading order
+        by = y + row_h - 32 - 6
+        for i, action in enumerate(order):
+            box = pygame.Rect(bx0 + i * (bw + gap), by, bw, 32)
+            code = self.profile()["map"].get(action)
+            listening = (self.capturing_action == action)
+            nm = key_display_name(code) if isinstance(code, int) else None
+            disp = L("press_key") if listening else (nm or L("none"))
+            self.screen.rect(ACCENT if listening else EMPTY_CELL, box, border_radius=8)
+            col = TEXT_LIGHT if listening else (TEXT_DARK if nm else BOARD_BG)
+            kt = self._clip_text(disp, self.f_tiny, bw - 6, col)
+            self.screen.blit(kt, kt.get_rect(center=box.center))
+            tg = self.f_tiny.render(action[5:], True, BOARD_BG)
+            # (a Rect to blit means its centre - so the corner, in logical px)
+            self.screen.blit(tg, (box.centerx - tg.get_width()/2/self.SS,
+                                  by - 1 - tg.get_height()/self.SS))
+            self.p_rows.append((action, box))
+        tt = self.f_small.render(self.shape(L("live_title")), True, TEXT_DARK)
+        tg = self.f_tiny.render(self.shape(L("tap")), True, (110, 155, 110))
+        lines = self._detail_lines(L("live_detail"), avail)
+        if rtl:
+            right = self.W - 40
+            self.screen.blit(tt, (right - tt.get_width()/self.SS, y + 5))
+            self.screen.blit(tg, (right - tt.get_width()/self.SS - 10 - tg.get_width()/self.SS, y + 7))
+            for i, d in enumerate(lines):
+                self.screen.blit(d, (right - d.get_width()/self.SS, y + 26 + 16*i))
+        else:
+            self.screen.blit(tt, (40, y + 5))
+            self.screen.blit(tg, (40 + tt.get_width()/self.SS + 10, y + 7))
+            for i, d in enumerate(lines):
+                self.screen.blit(d, (40, y + 26 + 16*i))
 
     # ---- Cheaters' Refuge: the hidden assist configuration ----
     def draw_preferences(self):
@@ -3003,12 +3128,16 @@ class Game:
         nt = self.f_small.render(self.shape(self.mode_name()), True, TEXT_DARK)
         self.screen.blit(nt, nt.get_rect(center=namebox.center))
         y += 58
-        # two checkbox rows: keep cheats between sessions / count cheats in best
+        # two checkboxes, side by side: keep cheats between sessions / count
+        # cheats in best (in reading order)
+        half = (self.W - 48 - 8) // 2
+        first, second = (24 + half + 8, 24) if rtl else (24, 24 + half + 8)
         self.p_persist = self._pref_checkbox(
-            y, L("persist_cheats"), self.cfg.get("persist_cheats", False), rtl)
-        y += 44
+            y, L("persist_cheats"), self.cfg.get("persist_cheats", False), rtl,
+            first, half)
         self.p_countbest = self._pref_checkbox(
-            y, L("count_best"), self.cfg.get("count_cheats_in_best", False), rtl)
+            y, L("count_best"), self.cfg.get("count_cheats_in_best", False), rtl,
+            second, half)
         y += 50
         lab = self.f_small.render(self.shape(L("assist_keys")), True, TEXT_DARK)
         self.screen.blit(lab, (lx(lab.get_width()), y)); y += 30
@@ -3016,9 +3145,13 @@ class Game:
         # spread the assist rows over the remaining vertical space
         self.p_rows = []; acts = self.L("actions"); details = self.L("action_detail")
         remaining = self.H - y - 40
-        row_step = max(54, remaining // len(ACTION_KEYS))
+        cards = [a for a in ACTION_KEYS if a not in LIVE_ACTIONS] + ["live"]
+        row_step = max(54, remaining // len(cards))
         row_h = min(68, row_step - 7)
-        for action in ACTION_KEYS:
+        for action in cards:
+            if action == "live":
+                self._draw_live_card(y, row_h, rtl); y += row_step
+                continue
             row = pygame.Rect(24, y, self.W-48, row_h)
             self.screen.card((243, 236, 225), row, radius=12, shadow=True)
             desc = acts[action]
@@ -3037,8 +3170,8 @@ class Game:
             keybox = pygame.Rect(0, y+(row_h-34)//2, kbw, 34)
             # the text column must never run under the key box
             text_pad = 16
-            title_y = y + 7
-            detail_y = y + 29
+            title_y = y + 5          # two lines of detail fit a 64 px row
+            detail_y = y + 26
             # available width for the text column (between edge and key box)
             avail = self.W - 40 - kbw - 24 - text_pad
             if rtl:
@@ -3238,6 +3371,27 @@ class Game:
             elif e.key in (pygame.K_RIGHT,pygame.K_d): self.handle_move("right")
             elif e.key in (pygame.K_UP,pygame.K_w): self.handle_move("up")
             elif e.key in (pygame.K_DOWN,pygame.K_s): self.handle_move("down")
+
+    def live_record(self, target):
+        """The 'live record' assist: this board is swapped for one a few
+        moves before `target` (see live_record_board). A cheat like any
+        other - the best is not saved from it unless 'count cheats in best'."""
+        grid, score, moves = live_record_board(self.board.size, target)
+        b = Board(self.board.size)
+        b.grid, b.score = grid, score
+        self.board = b
+        self.history = []
+        self.anim_tiles = []; self.animating = False; self.pending_spawn = None
+        self.pop_tiles = {}
+        self.won = self.keep_going = b.max_tile() >= 2048   # 2048 is behind us
+        self.cheat_used_this_game = True
+        self._armed_clean = None
+        self._move_no = moves
+        self._live_target = target       # until it is made (see handle_move)
+        self.update_highscore()
+        self._board_changed("new")
+        self._save_game(force=True)
+        self._signal(True)
 
     def _change_grid(self, delta):
         sizes = [4,5,6]
