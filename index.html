@@ -673,8 +673,12 @@ class Game{
 
   // ---------- the brain (runs once the board has settled) ----------
   boardChanged(how){
-    this.boardTag++; this.pending.set(this.boardTag,how); this.analysis=null;
+    this.boardTag++; this.analysis=null;
     if(how==="new"){ this.tip=null; this.renderTip(); }
+    // tips off: no analysis after every move (battery); the assists that need
+    // one make it on the spot (analysisNow) - as in 2049.py
+    if(!this.cfg.show_tips){ this.pending.clear(); clearTimeout(this._anaTimer); return; }
+    this.pending.set(this.boardTag,how);
     clearTimeout(this._anaTimer);
     // after the slide + pop: a burst of fast moves becomes one analysis -
     // but never more than 0.4 s after the first unanalysed move: a player
@@ -1020,7 +1024,7 @@ class Game{
       this.seg(L("language"),[["he","עברית"],["en","English"]],this.cfg.language,v=>{ this.cfg.language=v; saveCfg(this.cfg); }),
       this.seg(L("sound"),[[true,L("on")],[false,L("off")]],this.cfg.sound,v=>{ this.cfg.sound=v; saveCfg(this.cfg); }),
       this.seg(L("win_mode"),[[true,L("infinite")],[false,L("target")]],this.cfg.infinite,v=>{ this.cfg.infinite=v; saveCfg(this.cfg); if(v) this.keepGoing=true; }),
-      this.seg(L("show_tips"),[[true,L("on")],[false,L("off")]],this.cfg.show_tips,v=>{ this.cfg.show_tips=v; saveCfg(this.cfg); }),
+      this.seg(L("show_tips"),[[true,L("on")],[false,L("off")]],this.cfg.show_tips,v=>{ const was=this.cfg.show_tips; this.cfg.show_tips=v; saveCfg(this.cfg); if(v&&!was) this.boardChanged("resync"); }),
       this.seg(L("resume_game"),[[true,L("on")],[false,L("off")]],this.cfg.resume_game!==false,v=>{ this.cfg.resume_game=v; saveCfg(this.cfg); })
     ];
     let h=`<div class="screen"><div class="schead"><h1>${L("settings")}</h1><button class="btn" id="back">${L("back")}</button></div>`;
