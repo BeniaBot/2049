@@ -988,6 +988,62 @@ class TestGameFlow(unittest.TestCase):
             gm.cfg["show_tips"] = saved
             gm._board_changed("resync"); self.settle()
 
+    def test_puzzles(self):
+        gm = self.game
+        keymap = {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "up": pygame.K_UP, "down": pygame.K_DOWN}
+        saved_cfg = (list(gm.cfg["puzzles_solved"]), gm.cfg["puzzle_at"])
+        self.set_board([[2, 0, 0, 0], [0, 4, 0, 0], Z, [0, 0, 0, 8]])
+        game_grid = [r[:] for r in gm.board.grid]
+        try:
+            gm.cfg["puzzles_solved"], gm.cfg["puzzle_at"] = [], 0
+            gm.frame(1 / 60)
+            x, y = gm.game_buttons["puzzles"].rect.center          # the button on the main screen
+            vs = gm.view_scale
+            gm.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": (x * vs, y * vs), "button": 1}))
+            self.assertEqual(gm.state, "puzzle")
+            p = g.PUZZLES[0]
+            # while in a puzzle, the saved game is still the real one
+            self.assertEqual(gm._game_state()["grid"], game_grid)
+            # a hint on the way, then the one solution
+            gm._puzzle_hint()
+            self.assertIn(g.DIR_ARROWS[p["solution"][0]], gm.puzzle["hint"])
+            for d in p["solution"]:
+                self.key(keymap[d]); self.settle()
+            self.assertEqual(gm.puzzle["done"], "won")
+            self.assertIn(p["id"], gm.cfg["puzzles_solved"])
+            self.assertGreaterEqual(gm.board.max_tile(), p["target"])
+            # no new tiles: every move only merged (k moves, each at least one merge
+            # on the way to the goal is not required - but nothing was ever added)
+            self.assertLess(sum(1 for r in gm.board.grid for v in r if v),
+                            sum(1 for v in p["board"] if v))
+            gm.frame(1 / 60)
+            self.key(pygame.K_RETURN)                                # Enter = next
+            self.assertEqual(gm.puzzle["i"], 1)
+            # a wrong way: out of moves = 'not this time', and the hint says start over
+            q = g.PUZZLES[1]
+            tiles = sum(1 for v in q["board"] if v)
+            for _ in range(q["moves"]):
+                for d in ("left", "right", "up", "down"):
+                    if d != q["solution"][len(gm.puzzle["path"])] if len(gm.puzzle["path"]) < len(q["solution"]) else True:
+                        before = [r[:] for r in gm.board.grid]
+                        self.key(keymap[d]); self.settle()
+                        if gm.board.grid != before or gm.puzzle["done"]:
+                            break
+                if gm.puzzle["done"]:
+                    break
+            self.assertLessEqual(sum(1 for r in gm.board.grid for v in r if v), tiles)  # never a new tile
+            if gm.puzzle["done"] != "won":
+                gm._puzzle_hint()
+                self.assertEqual(gm.puzzle["hint"], gm.L("hint_restart"))
+            gm.frame(1 / 60)
+            self.key(pygame.K_ESCAPE)                                # back to the real game
+            self.assertEqual(gm.state, "game")
+            self.assertEqual(gm.board.grid, game_grid)
+        finally:
+            if gm.state == "puzzle":
+                gm.leave_puzzles()
+            gm.cfg["puzzles_solved"], gm.cfg["puzzle_at"] = saved_cfg
+
     def test_dialog_buttons_in_reading_order(self):
         # 'yes' first: on the right in Hebrew, on the left in English (the
         # desktop kept the English order in Hebrew; the browser did not)

@@ -18,6 +18,7 @@ import time
 from collections import deque
 
 import brain2049 as brain
+from puzzles2049 import PUZZLES
 
 # Startup trace for the clean-machine tests: off unless TWENTY49_TRACE names
 # a file. Records how long each startup stage takes.
@@ -170,6 +171,25 @@ STRINGS = {
         "reset_score":"איפוס שיא",
         "reset_settings_q":"\u05dc\u05d0\u05e4\u05e1 \u05d0\u05ea \u05db\u05dc \u05d4\u05d4\u05d2\u05d3\u05e8\u05d5\u05ea \u05dc\u05d1\u05e8\u05d9\u05e8\u05ea \u05d4\u05de\u05d7\u05d3\u05dc?",
         "reset_score_q":"לאפס את השיא של לוח {n}?",
+        "puzzles":"חידות",
+        "puzzle_n":"חידה {i} מתוך {n}",
+        "puzzle_goal":"הגיעו ל-{t} ב-{k} מהלכים",
+        "moves_left":"נשארו {k} מהלכים",
+        "move_left":"נשאר מהלך אחד",
+        "puzzle_rule":"בחידה לא נופלים אריחים חדשים",
+        "puzzle_solved":"פתרתם!",
+        "puzzle_failed":"לא הפעם",
+        "next":"הבאה",
+        "prev":"הקודמת",
+        "retry":"שוב",
+        "hint":"רמז",
+        "hint_move":"המהלך הבא: {d}",
+        "hint_restart":"התחילו מחדש - הדרך הזאת לא תצליח",
+        "level_easy":"קלה",
+        "level_mid":"בינונית",
+        "level_hard":"קשה",
+        "solved_mark":"פתורה",
+        "all_solved":"פתרתם את כל החידות!",
         "yes":"\u05db\u05df",
         "no":"\u05dc\u05d0",
         "done_reset":"\u05d0\u05d5\u05e4\u05e1 \u05d1\u05d4\u05e6\u05dc\u05d7\u05d4",
@@ -290,6 +310,25 @@ STRINGS = {
         "reset_score":"Reset best",
         "reset_settings_q":"Reset all settings to default?",
         "reset_score_q":"Reset your {n} best?",
+        "puzzles":"Puzzles",
+        "puzzle_n":"Puzzle {i} of {n}",
+        "puzzle_goal":"Make {t} in {k} moves",
+        "moves_left":"{k} moves left",
+        "move_left":"1 move left",
+        "puzzle_rule":"No new tiles appear in a puzzle",
+        "puzzle_solved":"Solved!",
+        "puzzle_failed":"Not this time",
+        "next":"Next",
+        "prev":"Previous",
+        "retry":"Retry",
+        "hint":"Hint",
+        "hint_move":"Next move: {d}",
+        "hint_restart":"Start over - this way will not work",
+        "level_easy":"easy",
+        "level_mid":"medium",
+        "level_hard":"hard",
+        "solved_mark":"solved",
+        "all_solved":"You solved every puzzle!",
         "yes":"Yes",
         "no":"No",
         "done_reset":"Reset done",
@@ -460,6 +499,7 @@ def default_config():
         "persist_cheats":False,
         "count_cheats_in_best":False, "difficulty":"normal",
         "render_quality": 2.0,       # see Game._note_frame_time
+        "puzzles_solved": [], "puzzle_at": 0,
         "profiles":[
             {"map":{}},
             {"map":{"force_4":pygame.K_LSHIFT}},
@@ -527,6 +567,11 @@ def _sanitize_config(cfg):
     pick("language", lambda v: v in STRINGS)
     pick("difficulty", lambda v: v in DIFFICULTY_EVIL_P)
     pick("render_quality", lambda v: v in RENDER_QUALITIES and not isinstance(v, bool))
+    ids = {p["id"] for p in PUZZLES}
+    ps = cfg.get("puzzles_solved")
+    cfg["puzzles_solved"] = sorted({i for i in ps if i in ids}) if isinstance(ps, list) else []
+    pick("puzzle_at", lambda v: isinstance(v, int) and not isinstance(v, bool)
+         and 0 <= v < len(PUZZLES))
     for k in ("sound", "infinite", "show_tips", "resume_game", "persist_cheats",
               "count_cheats_in_best"):
         pick(k, lambda v: isinstance(v, bool))
@@ -1653,6 +1698,14 @@ class Game:
         return True
 
     def _game_state(self):
+        st = getattr(self, "_game_stash", None)
+        if self.state == "puzzle" and st:         # a puzzle is never the saved game
+            b = st["board"]
+            if b is None or not b.can_move():
+                return None
+            return {"version": 1, "size": b.size, "grid": [row[:] for row in b.grid],
+                    "score": b.score, "won": st["won"], "keep_going": st["keep_going"],
+                    "cheat_used": st["cheat_used_this_game"], "moves": st["_move_no"]}
         if self.board is None or not self.board.can_move():
             return None                       # a finished game is not resumed
         return {"version": 1, "size": self.board.size,
@@ -1735,6 +1788,8 @@ class Game:
             self.finish_move()
 
     def handle_move(self, direction):
+        if self.state == "puzzle":
+            return self._puzzle_move(direction)
         if self.state != "game":
             if _TRACE_INPUT: _trace("move %s ignored: %s screen" % (direction, self.state))
             return
@@ -1814,6 +1869,12 @@ class Game:
             if len(entry) > 2:
                 highest_merge = max(highest_merge, entry[2])
         self.pending_merges = []
+        if self.state == "puzzle":            # no new tile, no best, no save
+            self.pending_spawn = None
+            if merged_any: self.play_merge(highest_merge)
+            else: self.play_sound("spawn")
+            self._puzzle_check()
+            return
         if self.pending_spawn is not None:
             fv, pe, at = self.pending_spawn
             s = self.board.spawn(force_value=fv, prefer_edge=pe, at=at,
@@ -2113,22 +2174,14 @@ class Game:
         self.btn_settings = Button((M, sel_y, 104, 42), L("settings"), self.f_small)
         self.btn_settings.draw(self.screen)
         self.game_buttons["settings"] = self.btn_settings
+        # puzzles, next to it (settings stays put: the VM update test clicks it there)
+        pw = max(96, self.f_small.size(L("puzzles"))[0] / self.SS + 32)
+        self.game_buttons["puzzles"] = Button((M + 104 + 10, sel_y, pw, 42), L("puzzles"),
+                                              self.f_small, base=ACCENT, text_col=TEXT_LIGHT)
+        self.game_buttons["puzzles"].draw(self.screen)
 
         # --- Board ---
-        bx0, by0, board_px, gap, cell = self.board_geometry()
-        self.screen.rect(BOARD_BG,
-                         (bx0, by0, board_px, board_px), border_radius=10)
-        n = self.board.size
-        for r in range(n):
-            for c in range(n):
-                x, y2, _ = self.cell_rect(r, c)
-                self.screen.rect(EMPTY_CELL,
-                                 (x, y2, cell, cell), border_radius=6)
-        if self.animating:
-            self._draw_animating(cell)
-        else:
-            self._draw_static(cell)
-        self._update_pops()
+        self._draw_board_area()
 
         self.overlay_buttons = {}
         overlay = self._overlay_kind()
@@ -2375,6 +2428,191 @@ class Game:
                 t.set_alpha(int(230 * (1 - p)))
                 self.screen.blit(t, (x+w/2-t.get_width()/2/self.SS, y+24-38*p))
             self._score_pops = live
+
+    # ---- puzzles: a fixed board, no new tiles, one solution (puzzles2049.py) ----
+    _STASH = ("board", "history", "won", "keep_going", "cheat_used_this_game", "_move_no",
+              "_armed_clean", "_tip")
+
+    def enter_puzzles(self):
+        self._finish_now()
+        self._game_stash = {k: getattr(self, k, None) for k in self._STASH}
+        self.state = "puzzle"
+        self._load_puzzle(self.cfg.get("puzzle_at", 0))
+
+    def leave_puzzles(self):
+        self._finish_now()
+        for k, v in getattr(self, "_game_stash", {}).items():
+            setattr(self, k, v)
+        self.pop_tiles = {}; self._score_pops = []
+        self.state = "game"
+        self._game_stash = None
+
+    def _load_puzzle(self, i):
+        self._finish_now()
+        i %= len(PUZZLES)
+        p = PUZZLES[i]
+        n = p["n"]
+        b = Board(n)
+        b.grid = [p["board"][r * n:(r + 1) * n] for r in range(n)]
+        self.board = b
+        self.history = []; self.won = False; self.keep_going = True
+        self._armed_clean = None; self.pop_tiles = {}; self._score_pops = []
+        self.puzzle = {"i": i, "left": p["moves"], "path": [], "done": None, "hint": None}
+        self.cfg["puzzle_at"] = i
+        self._cfg_dirty = True
+
+    def _puzzle_move(self, direction):
+        pz = self.puzzle
+        self._finish_now()
+        if pz["done"]:
+            return
+        probe = self.board.clone()
+        changed, _, _ = probe.move(direction)
+        if not changed:
+            return
+        changed, anims, merges = self.board.move(direction)
+        self.anim_tiles = anims; self.anim_time = 0.0; self.animating = True
+        self.pending_merges = merges; self.pending_spawn = None
+        pz["left"] -= 1; pz["path"].append(direction); pz["hint"] = None
+
+    def _puzzle_check(self):
+        pz = self.puzzle
+        p = PUZZLES[pz["i"]]
+        if self.board.max_tile() >= p["target"]:
+            pz["done"] = "won"
+            solved = set(self.cfg.get("puzzles_solved", []))
+            solved.add(p["id"])
+            self.cfg["puzzles_solved"] = sorted(solved)
+            save_config(self.cfg)
+            self.play_sound("win")
+        elif pz["left"] <= 0 or not self.board.can_move():
+            pz["done"] = "lost"
+
+    def _puzzle_hint(self):
+        """The next move of the one solution - if the moves so far are its start."""
+        pz = self.puzzle
+        sol = PUZZLES[pz["i"]]["solution"]
+        k = len(pz["path"])
+        if pz["path"] == sol[:k] and k < len(sol):
+            pz["hint"] = self.L("hint_move").format(d=DIR_ARROWS[sol[k]])
+        else:
+            pz["hint"] = self.L("hint_restart")
+
+    def draw_puzzle(self):
+        self._sync_lang(); self.screen.fill(BG); L = self.L; rtl = self.is_rtl()
+        M = 24
+        pz = self.puzzle
+        p = PUZZLES[pz["i"]]
+        # header bar, like the settings screen
+        self.screen.rect(BOARD_BG, (0, 0, self.W, 64))
+        title = self.f_med.render(self.shape(L("puzzles")), True, TEXT_LIGHT)
+        bw = 90
+        if rtl:
+            self.screen.blit(title, (self.W - M - title.get_width() / self.SS, 20))
+            self.pz_back = Button((M, 16, bw, 34), L("back"), self.f_small, base=BTN_BG, text_col=TEXT_LIGHT)
+        else:
+            self.screen.blit(title, (M, 20))
+            self.pz_back = Button((self.W - M - bw, 16, bw, 34), L("back"), self.f_small,
+                                  base=BTN_BG, text_col=TEXT_LIGHT)
+        self.pz_back.draw(self.screen)
+        # which puzzle, its level, solved or not
+        k = p["moves"]
+        level = L("level_easy") if k <= 3 else L("level_mid") if k == 4 else L("level_hard")
+        info = L("puzzle_n").format(i=pz["i"] + 1, n=len(PUZZLES)) + " \u00b7 " + level
+        if p["id"] in self.cfg.get("puzzles_solved", []):
+            info += " \u00b7 " + L("solved_mark") + " \u2713"
+        t = self.f_tiny.render(self.shape(info), True, (156, 141, 126))
+        self.screen.blit(t, (self.W / 2 - t.get_width() / 2 / self.SS, 74))
+        goal = self.f_med.render(self.shape(L("puzzle_goal").format(t=p["target"], k=k)), True, TEXT_DARK)
+        self.screen.blit(goal, (self.W / 2 - goal.get_width() / 2 / self.SS, 96))
+        left = L("move_left") if pz["left"] == 1 else L("moves_left").format(k=pz["left"])
+        sub = pz["hint"] or (left + " \u00b7 " + L("puzzle_rule"))
+        st = self.f_tiny.render(self.shape(sub), True, ACCENT if pz["hint"] else (156, 141, 126))
+        self.screen.blit(st, (self.W / 2 - st.get_width() / 2 / self.SS, 134))
+        self._draw_board_area()
+        # the buttons under the board, in reading order
+        _, by0, board_px, _, _ = self.board_geometry()
+        y = by0 + board_px + 18
+        keys = [("prev", L("prev")), ("retry", L("retry")), ("hint", L("hint")), ("next", L("next"))]
+        gap = 10
+        w = (self.W - 2 * M - gap * (len(keys) - 1)) / len(keys)
+        if rtl:
+            keys = keys[::-1]
+        self.pz_buttons = {}
+        for j, (key, lbl) in enumerate(keys):
+            b = Button((M + j * (w + gap), y, w, 40), lbl, self.f_small,
+                       base=ACCENT if key == "next" and pz["done"] == "won" else BTN_BG,
+                       text_col=TEXT_LIGHT)
+            b.draw(self.screen)
+            self.pz_buttons[key] = b
+        # solved / not this time, on the board
+        self.overlay_buttons = {}
+        if pz["done"] == "won":
+            self._overlay(L("puzzle_solved"), [("next", L("next")), ("retry", L("retry"))])
+        elif pz["done"] == "lost":
+            self._overlay(L("puzzle_failed"), [("retry", L("retry")), ("hint", L("hint"))])
+        self._draw_toast()
+
+    def _puzzle_ev(self, e):
+        act = None
+        if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+            if self.pz_back.hit(e.pos):
+                self.leave_puzzles(); return
+            for key, b in list(getattr(self, "overlay_buttons", {}).items()) + \
+                    list(getattr(self, "pz_buttons", {}).items()):
+                if b.hit(e.pos):
+                    act = key; break
+            if act is None:
+                self._drag_from = e.pos
+        elif e.type == pygame.MOUSEBUTTONUP and e.button == 1:
+            start, self._drag_from = getattr(self, "_drag_from", None), None
+            d = drag_direction(start, e.pos)
+            if d:
+                self.handle_move(d)
+            return
+        elif e.type == pygame.KEYDOWN:
+            k = e.key
+            if k == pygame.K_ESCAPE:
+                self.leave_puzzles(); return
+            if k in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                act = {"won": "next", "lost": "retry"}.get(self.puzzle["done"])
+            elif k == pygame.K_r:
+                act = "retry"
+            elif k == pygame.K_h:
+                act = "hint"
+            else:
+                d = {pygame.K_LEFT: "left", pygame.K_a: "left", pygame.K_RIGHT: "right",
+                     pygame.K_d: "right", pygame.K_UP: "up", pygame.K_w: "up",
+                     pygame.K_DOWN: "down", pygame.K_s: "down"}.get(k)
+                if d:
+                    self.handle_move(d)
+                return
+        if act == "next":
+            self._load_puzzle(self.puzzle["i"] + 1)
+        elif act == "prev":
+            self._load_puzzle(self.puzzle["i"] - 1)
+        elif act == "retry":
+            self._load_puzzle(self.puzzle["i"])
+        elif act == "hint":
+            if self.puzzle["done"] == "lost":
+                self._load_puzzle(self.puzzle["i"])
+            self._puzzle_hint()
+
+    def _draw_board_area(self):
+        bx0, by0, board_px, gap, cell = self.board_geometry()
+        self.screen.rect(BOARD_BG,
+                         (bx0, by0, board_px, board_px), border_radius=10)
+        n = self.board.size
+        for r in range(n):
+            for c in range(n):
+                x, y2, _ = self.cell_rect(r, c)
+                self.screen.rect(EMPTY_CELL,
+                                 (x, y2, cell, cell), border_radius=6)
+        if self.animating:
+            self._draw_animating(cell)
+        else:
+            self._draw_static(cell)
+        self._update_pops()
 
     def _overlay(self, big, buttons):
         """Board overlay (win / game over) with real buttons. The first
@@ -2950,6 +3188,7 @@ class Game:
         if self.state=="game": self._game_ev(e)
         elif self.state=="settings": self._settings_ev(e)
         elif self.state=="preferences": self._preferences_ev(e)
+        elif self.state=="puzzle": self._puzzle_ev(e)
     def _game_ev(self, e):
         if e.type==pygame.MOUSEBUTTONDOWN and e.button==1:
             ob = self.overlay_buttons
@@ -2958,6 +3197,7 @@ class Game:
             if "new" in ob and ob["new"].hit(e.pos):
                 self.new_game(); return
             if self.game_buttons["settings"].hit(e.pos): self.state="settings"; return
+            if self.game_buttons["puzzles"].hit(e.pos): self.enter_puzzles(); return
             if getattr(self,"update_badge",None) and self.update_badge.collidepoint(e.pos):
                 self.state="settings"; return
             if self.refresh_box.collidepoint(e.pos): self.new_game(); return
@@ -3479,6 +3719,7 @@ class Game:
         if self.state=="game": self.draw_game()
         elif self.state=="settings": self.draw_settings()
         elif self.state=="preferences": self.draw_preferences()
+        elif self.state=="puzzle": self.draw_puzzle()
         if self._render_surf.get_size() == (self.win_w, self.win_h):
             self.window.blit(self._render_surf, (0, 0))      # lowest quality: no shrink
         else:
