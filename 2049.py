@@ -445,6 +445,10 @@ def key_display_name(code):
 # 512-1024 stays common. See git history / release notes for the full table.
 DIFFICULTY_EVIL_P = {"normal": 0.0, "hard": 0.30, "evil": 0.75}
 BOARD_SIZES = (4, 5, 6)
+# Drawing is done at this many times the window's pixels, then shrunk (crisp
+# edges). A slow computer steps down on its own (Game._note_frame_time).
+RENDER_QUALITIES = (2.0, 1.0)     # 1.5 saved ~10% only: a non-integer shrink is costly too
+SLOW_FRAME = 0.012          # s: a frame drawn slower than this, typically, is too slow
 
 def default_config():
     return {
@@ -455,6 +459,7 @@ def default_config():
         "sound":True, "infinite":True, "show_tips":True, "resume_game":True,
         "persist_cheats":False,
         "count_cheats_in_best":False, "difficulty":"normal",
+        "render_quality": 2.0,       # see Game._note_frame_time
         "profiles":[
             {"map":{}},
             {"map":{"force_4":pygame.K_LSHIFT}},
@@ -521,6 +526,7 @@ def _sanitize_config(cfg):
     pick("grid_size", lambda v: v in BOARD_SIZES)
     pick("language", lambda v: v in STRINGS)
     pick("difficulty", lambda v: v in DIFFICULTY_EVIL_P)
+    pick("render_quality", lambda v: v in RENDER_QUALITIES and not isinstance(v, bool))
     for k in ("sound", "infinite", "show_tips", "resume_game", "persist_cheats",
               "count_cheats_in_best"):
         pick(k, lambda v: isinstance(v, bool))
@@ -1330,7 +1336,8 @@ class Game:
         self.win_h = round(self.H * self.view_scale)
         # drawing scale = exactly twice the window's pixels per logical unit,
         # so the final shrink is 2:1 (a 1.6:1 shrink at 125% made it soft)
-        self.SS = 2 * self.win_w / self.W
+        self._quality = float(self.cfg.get("render_quality", 2.0))
+        self.SS = self._quality * self.win_w / self.W
         self.window = pygame.display.set_mode((self.win_w, self.win_h))
         # paint the background at once: the window never shows black
         # while the rest of startup finishes
@@ -1359,8 +1366,10 @@ class Game:
             self.avatar = None
         # We render into a surface SS times larger, using a scaling draw wrapper,
         # then smooth-downscale to the window for crisp anti-aliased output.
-        self._render_surf = pygame.Surface((2 * self.win_w, 2 * self.win_h)).convert_alpha()
+        self._render_surf = pygame.Surface((round(self._quality * self.win_w),
+                                            round(self._quality * self.win_h))).convert_alpha()
         self.screen = ScaledScreen(self._render_surf, self.SS)
+        self._frame_times = []
         pygame.display.set_caption("2049")
         self.clock = pygame.time.Clock()
         _trace("images + render surface")
@@ -1840,10 +1849,15 @@ class Game:
         """Every board change gets a new tag and an analysis job.
         how: "new" | "resync" | ("move", dir, moved, cheated)."""
         self._board_tag += 1
-        self._pending_coach[self._board_tag] = how
         self._analysis = None
         if how == "new":
             self._tip = None
+        if not self.cfg.get("show_tips", True):
+            # tips off: no analysis after every move (CPU, battery); the
+            # assists that need one make it on the spot (_analysis_now)
+            self._pending_coach.clear()
+            return
+        self._pending_coach[self._board_tag] = how
         self.analyst.submit(self._board_tag, self.board.grid)
 
     def _poll_brain(self):
@@ -2919,6 +2933,7 @@ class Game:
         self.cheat_dirty = True
 
     def handle_event(self, e):
+        self._force_draw = True            # any input (or a window uncovered): redraw
         if _TRACE_INPUT and e.type == pygame.KEYDOWN:
             _trace("keydown %s" % pygame.key.name(e.key))
         if e.type==pygame.QUIT: self.running = False; return
@@ -3065,7 +3080,10 @@ class Game:
                     return
             for val,b in self.s_tips:
                 if b.hit(e.pos):
+                    was = self.cfg.get("show_tips", True)
                     self.cfg["show_tips"]=val; save_config(self.cfg)
+                    if val and not was:
+                        self._board_changed("resync")    # the coach catches up
                     return
             for val,b in self.s_resume:
                 if b.hit(e.pos):
@@ -3445,13 +3463,73 @@ class Game:
         if getattr(self, "update_status", "") == "apply":
             self._apply_update()
         self._flush_saves()
+        # Draw only when something on screen can have changed. A full frame is
+        # a hi-res render plus a smooth downscale; idle, the game used to do
+        # it 20 times a second for nothing (measured: ~18% of a core at rest -
+        # the battery drain). Input, motion and any change of what is shown
+        # redraw at once; a redraw a second covers anything else.
+        now = time.monotonic()
+        sig = self._scene_sig()
+        if not (self._busy() or self._force_draw or sig != self._last_sig
+                or now - self._last_draw >= 1.0):
+            return
+        self._force_draw = False
+        self._last_sig, self._last_draw = sig, now
+        t0 = time.perf_counter()
         if self.state=="game": self.draw_game()
         elif self.state=="settings": self.draw_settings()
         elif self.state=="preferences": self.draw_preferences()
-        # smooth-downscale the hi-res render surface onto the window
-        pygame.transform.smoothscale(self._render_surf, (self.win_w, self.win_h),
-                                     self.window)
+        if self._render_surf.get_size() == (self.win_w, self.win_h):
+            self.window.blit(self._render_surf, (0, 0))      # lowest quality: no shrink
+        else:
+            # smooth-downscale the hi-res render surface onto the window
+            pygame.transform.smoothscale(self._render_surf, (self.win_w, self.win_h),
+                                         self.window)
         pygame.display.flip()
+        if self.animating:
+            self._note_frame_time(time.perf_counter() - t0)
+
+    def _note_frame_time(self, secs):
+        """Frames while tiles slide are the ones that must keep up. If they
+        typically take longer than SLOW_FRAME, this computer draws at a lower
+        quality from now on (and next time - it is saved). On a fast machine
+        a frame is ~9 ms at the top quality (measured 3.12.2026), so only a
+        slow one ever steps down; it never steps back up by itself."""
+        ft = self._frame_times
+        ft.append(secs)
+        if len(ft) < 30:
+            return
+        slow = sorted(ft)[len(ft) // 2] > SLOW_FRAME
+        ft.clear()
+        lower = [q for q in RENDER_QUALITIES if q < self._quality]
+        if slow and lower:
+            self._set_quality(lower[0])
+            self.cfg["render_quality"] = self._quality
+            self._cfg_dirty = True
+
+    def _set_quality(self, q):
+        self._quality = q
+        self.SS = q * self.win_w / self.W
+        self._render_surf = pygame.Surface((round(q * self.win_w),
+                                            round(q * self.win_h))).convert_alpha()
+        self.screen = ScaledScreen(self._render_surf, self.SS)
+        self.__dict__.pop("_glow_cache", None)     # sized for the old scale
+        self._load_fonts()
+        self._force_draw = True
+
+    _force_draw = True
+    _last_sig = None
+    _last_draw = 0.0
+
+    def _scene_sig(self):
+        """What the screen shows, cheaply - a change means a redraw."""
+        b = self.board
+        return (self.state, id(b), tuple(map(tuple, b.grid)), b.score, b.size,
+                id(self._tip), self._confirm, self.confessing, self.praising,
+                getattr(self, "update_status", None),
+                round(getattr(self, "update_progress", 0) or 0, 2),
+                getattr(self, "update_available", None), self.won, self.keep_going,
+                self._armed_clean, getattr(self, "_drag_from", None) is not None)
 
     def run(self):
         self.running = True
@@ -3462,8 +3540,8 @@ class Game:
                     events = pygame.event.get()
                 else:
                     # nothing moves: sleep until input arrives (instantly)
-                    # or 50 ms pass - it used to redraw 60 fps doing nothing
-                    first = pygame.event.wait(50 if self.analyst.idle() else 8)
+                    # or 100 ms pass (frame() draws only on a change)
+                    first = pygame.event.wait(100 if self.analyst.idle() else 8)
                     events = ([first] if first.type != pygame.NOEVENT else []) \
                         + pygame.event.get()
                     dt = self.clock.tick()/1000.0

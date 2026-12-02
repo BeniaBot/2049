@@ -950,6 +950,44 @@ class TestGameFlow(unittest.TestCase):
         self.drag((mid[0], mid[1]), (mid[0], mid[1]))                  # (no stale start)
         self.assertEqual(gm._move_no, moves)
 
+    def test_a_slow_computer_draws_at_a_lower_quality(self):
+        gm = self.game
+        saved = (gm.cfg.get("render_quality"), gm._quality)
+        try:
+            gm._set_quality(2.0)
+            for _ in range(60):
+                gm._note_frame_time(0.009)              # this computer: ~9 ms
+            self.assertEqual(gm._quality, 2.0)          # fast: stays sharp
+            for _ in range(30):
+                gm._note_frame_time(0.030)              # a slow one
+            self.assertEqual(gm._quality, 1.0)
+            self.assertEqual(gm.cfg["render_quality"], 1.0)    # and next time too
+            self.assertEqual(gm._render_surf.get_size(), (gm.win_w, gm.win_h))
+            gm._force_draw = True; gm.frame(1 / 60)     # draws at it
+        finally:
+            gm._set_quality(saved[1]); gm.cfg["render_quality"] = saved[0]
+
+    def test_nothing_redrawn_at_rest_and_no_brain_with_tips_off(self):
+        gm = self.game
+        self.set_board([[2, 0, 0, 0], Z, Z, [0, 0, 0, 4]])
+        end = time.time() + 3                           # let the brain and any tip settle
+        while time.time() < end and (gm._busy() or not gm.analyst.idle() or gm._pending_coach):
+            gm.frame(1 / 60); time.sleep(0.01)
+        gm.frame(1 / 60)
+        drawn = gm._last_draw
+        gm.frame(1 / 60)                                # nothing changed
+        self.assertEqual(gm._last_draw, drawn)
+        saved = gm.cfg.get("show_tips", True)
+        try:
+            gm.cfg["show_tips"] = False
+            busy_before = len(gm._pending_coach)
+            gm._board_changed("resync")
+            self.assertEqual(len(gm._pending_coach), 0)
+            self.assertIsNotNone(gm._analysis_now())    # assists still get one
+        finally:
+            gm.cfg["show_tips"] = saved
+            gm._board_changed("resync"); self.settle()
+
     def test_dialog_buttons_in_reading_order(self):
         # 'yes' first: on the right in Hebrew, on the left in English (the
         # desktop kept the English order in Hebrew; the browser did not)
@@ -988,11 +1026,12 @@ class TestGameFlow(unittest.TestCase):
                 gm._tip_told = None
                 gm.new_game()
                 self.settle()
-                gm.frame(1 / 60)                   # one more frame: drawn (or not)
-                self.assertIsNotNone(gm._tip)      # the opening tip is up...
-                if on:                             # ...and only a drawn one is said
+                gm._force_draw = True; gm.frame(1 / 60)    # drawn (when on)
+                if on:                             # the opening tip is up, drawn, said
+                    self.assertIsNotNone(gm._tip)
                     self.assertEqual(gm.coach.taught, {"tip_open"})
-                else:
+                else:                              # tips off: the brain does not even
+                    self.assertIsNone(gm._tip)     # run, so nothing is said
                     self.assertEqual(gm.coach.taught, set())
         finally:
             gm.cfg["show_tips"], gm.coach = saved
