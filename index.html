@@ -128,6 +128,13 @@
   /* ---------- settings / refuge ---------- */
   .schead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
   .schead h1{font-size:26px;font-weight:800;margin:0;}
+  .tbleft{display:flex;gap:8px;}
+  .pzinfo{text-align:center;color:var(--muted);font-size:12.5px;font-weight:600;}
+  .pzgoal{text-align:center;font-size:22px;font-weight:800;margin:4px 0 2px;}
+  .pzsub{text-align:center;color:var(--muted);font-size:13px;min-height:20px;margin-bottom:12px;}
+  .pzsub.hint{color:var(--accent);font-weight:700;}
+  .pzbtns{display:flex;gap:8px;margin-top:14px;}
+  .pzbtns .btn{flex:1;padding:10px 6px;}
   .stitle{font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 8px 7px;}
   .stitle:first-of-type{margin-top:0;}
   .scard{background:var(--card);border-radius:var(--r-md);padding:0 14px;box-shadow:var(--shadow);}
@@ -234,6 +241,7 @@
 <div id="app"></div>
 <div id="cornerdot"></div>
 <script src="brain2049.js?v=1.2.0"></script>
+<script src="puzzles2049.js?v=1.2.0"></script>
 <script>
 "use strict";
 // ============================================================
@@ -261,6 +269,7 @@ he: {
   resume_game:"המשך תמיד משחק שמור", sec_game:"משחק", sec_display:"תצוגה וצליל",
   reset_settings:"איפוס הגדרות", reset_score:"איפוס שיא",
   reset_settings_q:"לאפס את כל ההגדרות לברירת המחדל?", reset_score_q:"לאפס את השיא של לוח {n}?",
+  puzzles:"חידות", puzzle_n:"חידה {i} מתוך {n}", puzzle_goal:"הגיעו ל-{t} ב-{k} מהלכים", moves_left:"נשארו {k} מהלכים", move_left:"נשאר מהלך אחד", puzzle_rule:"בחידה לא נופלים אריחים חדשים", puzzle_solved:"פתרתם!", puzzle_failed:"לא הפעם", next:"הבאה", prev:"הקודמת", retry:"שוב", hint:"רמז", hint_move:"המהלך הבא: {d}", hint_restart:"התחילו מחדש - הדרך הזאת לא תצליח", level_easy:"קלה", level_mid:"בינונית", level_hard:"קשה", solved_mark:"פתורה",
   yes:"כן", no:"לא", done_reset:"אופס בהצלחה",
   preferences:"העדפות", prefs_hint:"הגדרות מתקדמות",
   prefs_title:"מקלט הרמאים והנוכלים", prefs_sub:"כאן מתאספים כל אלו שלא מספיק טובים בזכות עצמם",
@@ -327,6 +336,7 @@ en: {
   resume_game:"Always continue the saved game", sec_game:"Game", sec_display:"Display & sound",
   reset_settings:"Reset settings", reset_score:"Reset best",
   reset_settings_q:"Reset all settings to default?", reset_score_q:"Reset your {n} best?",
+  puzzles:"Puzzles", puzzle_n:"Puzzle {i} of {n}", puzzle_goal:"Make {t} in {k} moves", moves_left:"{k} moves left", move_left:"1 move left", puzzle_rule:"No new tiles appear in a puzzle", puzzle_solved:"Solved!", puzzle_failed:"Not this time", next:"Next", prev:"Previous", retry:"Retry", hint:"Hint", hint_move:"Next move: {d}", hint_restart:"Start over - this way will not work", level_easy:"easy", level_mid:"medium", level_hard:"hard", solved_mark:"solved",
   yes:"Yes", no:"No", done_reset:"Reset done",
   preferences:"Preferences", prefs_hint:"Advanced settings",
   prefs_title:"Refuge of Cheats & Crooks", prefs_sub:"Where everyone who isn't good enough on their own gathers",
@@ -415,6 +425,7 @@ const CFG_KEY = "cfg2049", GAME_KEY = "game2049", JS_CONFIG_VERSION = 3;
 function defaultCfg(){
   return {config_version:3, grid_size:4, language:"he", active_profile:0,
     highscores:{4:0,5:0,6:0},      // a best for each board size = 2049.py
+    puzzles_solved:[], puzzle_at:0,
     sound:true,
     infinite:true, show_tips:true, resume_game:true, persist_cheats:false, count_cheats_in_best:false, difficulty:"normal",
     profiles:[{map:{}},{map:{force_4:"Shift"}},{map:{clean_stuck:"Shift",undo:"Control"}},
@@ -442,6 +453,9 @@ function sanitize(c){
     if(!ACTIONS.includes(a) || typeof v!=="string" || !v || v.startsWith("__")) delete p.map[a];
   }
   ok("active_profile", v => Number.isInteger(v) && v >= 0 && v < c.profiles.length);
+  const pids = new Set(PUZZLES.map(p => p.id));
+  c.puzzles_solved = Array.isArray(c.puzzles_solved) ? [...new Set(c.puzzles_solved.filter(i => pids.has(i)))].sort((a,b)=>a-b) : [];
+  ok("puzzle_at", v => Number.isInteger(v) && v >= 0 && v < PUZZLES.length);
   return c;
 }
 function loadCfg(){
@@ -618,6 +632,7 @@ class Game{
     if(this.animating){ clearTimeout(this._finTimer); this._finTimer=null; this.finalizeMove(); }
   }
   handleMove(dir){
+    if(this.state==="puzzle") return this.puzzleMove(dir);
     if(this.state!=="game") return;
     this.finishNow();
     if(this.won && !this.keepGoing && !this.cfg.infinite) return;
@@ -656,6 +671,7 @@ class Game{
   finalizeMove(){
     const pm=this.pendingMove; this.pendingMove=null; this.animating=false;
     if(!pm) return;
+    if(pm.puzzle) return this.puzzleFinalize(pm);
     const [fv,pe,at]=pm.spawn;
     const spawned=this.board.spawn(fv,pe,at===null&&this.rollEvil(),at);
     this.updateHighscore();
@@ -799,15 +815,15 @@ class Game{
       if(this.state==="game" && k==="Alt") e.preventDefault();      // no browser menu focus
     });
     window.addEventListener("blur",()=>this.heldKeys.clear());
-    window.addEventListener("resize",()=>{ if(this.state==="game") this.layoutTiles(); });
+    window.addEventListener("resize",()=>{ if(this.playing()) this.layoutTiles(); });
     let sx=0, sy=0, active=false;
     document.addEventListener("touchstart",e=>{
-      if(this.state!=="game"||e.touches.length!==1) return;
+      if(!this.playing()||e.touches.length!==1) return;
       if(e.target.closest("button,a,.bicon")) return;
       const t=e.touches[0]; sx=t.clientX; sy=t.clientY; active=true;
     },{passive:true});
     document.addEventListener("touchend",e=>{
-      if(!active||this.state!=="game") return; active=false;
+      if(!active||!this.playing()) return; active=false;
       const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
       if(Math.max(Math.abs(dx),Math.abs(dy))<24) return;
       if(Math.abs(dx)>Math.abs(dy)) this.handleMove(dx>0?"right":"left"); else this.handleMove(dy>0?"down":"up");
@@ -816,13 +832,13 @@ class Game{
     // which the hidden corner zones rely on (one finger holds, one swipes)
     let mx=0, my=0, mdown=false;
     document.addEventListener("pointerdown",e=>{
-      if(e.pointerType==="touch"||e.button!==0||this.state!=="game") return;
+      if(e.pointerType==="touch"||e.button!==0||!this.playing()) return;
       if(e.target.closest("button,a,.bicon,.overlay")||document.querySelector(".dim")) return;
       mx=e.clientX; my=e.clientY; mdown=true;
     });
     document.addEventListener("pointerup",e=>{
       if(!mdown||e.pointerType==="touch") return; mdown=false;
-      if(this.state!=="game") return;
+      if(!this.playing()) return;
       const dx=e.clientX-mx, dy=e.clientY-my;
       if(Math.max(Math.abs(dx),Math.abs(dy))<24) return;     // a click, not a move
       if(Math.abs(dx)>Math.abs(dy)) this.handleMove(dx>0?"right":"left"); else this.handleMove(dy>0?"down":"up");
@@ -839,6 +855,7 @@ class Game{
       }
       return;
     }
+    if(this.state==="puzzle"){ this.puzzleKey(e); return; }
     if(this.state!=="game") return;
     const k=this.normKey(e.key);
     this.heldKeys.add(k);
@@ -901,8 +918,102 @@ class Game{
     const rtl=this.isRTL();
     document.documentElement.dir=rtl?"rtl":"ltr"; document.documentElement.lang=this.cfg.language;
     if(this.state==="game") this.renderGame();
+    else if(this.state==="puzzle") this.renderPuzzle();
     else if(this.state==="settings") this.renderSettings();
     else this.renderPreferences();
+  }
+  playing(){ return this.state==="game"||this.state==="puzzle"; }
+
+  // ---------- puzzles: a fixed board, no new tiles, one solution (= 2049.py) ----------
+  enterPuzzles(){
+    this.finishNow();
+    this.stash={board:this.board, history:this.history, won:this.won, keepGoing:this.keepGoing,
+      cheatUsed:this.cheatUsed, moveNo:this.moveNo, armedClean:this.armedClean, tip:this.tip};
+    clearTimeout(this._anaTimer); this.pending.clear();
+    this.state="puzzle"; this.loadPuzzle(this.cfg.puzzle_at||0);
+  }
+  leavePuzzles(){
+    this.finishNow();
+    if(this.stash) Object.assign(this, this.stash);
+    this.stash=null; this.fresh=null; this.merged=null;
+    this.state="game"; this.render();
+  }
+  loadPuzzle(i){
+    this.finishNow();
+    i=((i%PUZZLES.length)+PUZZLES.length)%PUZZLES.length;
+    const p=PUZZLES[i], n=p.n, b=new Board(n);
+    for(let r=0;r<n;r++) b.grid[r]=p.board.slice(r*n,(r+1)*n);
+    this.board=b; this.history=[]; this.won=false; this.keepGoing=true; this.armedClean=null;
+    this.fresh=null; this.merged=null;
+    this.puzzle={i, left:p.moves, path:[], done:null, hint:null};
+    this.cfg.puzzle_at=i; saveCfg(this.cfg);
+    this.render();
+  }
+  puzzleMove(dir){
+    const pz=this.puzzle; this.finishNow();
+    if(pz.done) return;
+    const probe=this.board.clone(), pr=probe.move(dir);
+    if(!pr.changed) return;
+    const res=this.board.move(dir);
+    pz.left--; pz.path.push(dir); pz.hint=null;
+    this.pendingMove={puzzle:true, merges:res.merges, gain:res.gain};
+    this.animating=true;
+    this.animateSlide(res.anims);
+    this._finTimer=setTimeout(()=>{ this._finTimer=null; this.finalizeMove(); },120);
+  }
+  puzzleFinalize(pm){
+    if(pm.merges.length){ let hv=0; for(const m of pm.merges) hv=Math.max(hv,m[2]); this.playMerge(hv); }
+    else this.playSpawn();
+    const pz=this.puzzle, p=PUZZLES[pz.i];
+    this.fresh=null; this.merged=pm.merges;
+    if(this.board.maxTile()>=p.target){
+      pz.done="won";
+      if(!this.cfg.puzzles_solved.includes(p.id)){ this.cfg.puzzles_solved.push(p.id); this.cfg.puzzles_solved.sort((a,b)=>a-b); }
+      saveCfg(this.cfg); this.playWin();
+    } else if(pz.left<=0 || !this.board.canMove()) pz.done="lost";
+    if(this.state==="puzzle") this.renderPuzzle();
+  }
+  puzzleHint(){
+    const pz=this.puzzle, sol=PUZZLES[pz.i].solution, k=pz.path.length;
+    const onPath=pz.path.every((d,j)=>d===sol[j]);
+    pz.hint=onPath&&k<sol.length ? this.L("hint_move").replace("{d}",ARROWS[DIR_OF[sol[k]]]) : this.L("hint_restart");
+  }
+  puzzleAct(a){
+    const pz=this.puzzle;
+    if(a==="next") this.loadPuzzle(pz.i+1);
+    else if(a==="prev") this.loadPuzzle(pz.i-1);
+    else if(a==="retry") this.loadPuzzle(pz.i);
+    else if(a==="hint"){ if(pz.done==="lost") this.loadPuzzle(pz.i); this.puzzleHint(); this.renderPuzzle(); }
+  }
+  puzzleKey(e){
+    if(document.querySelector(".dim")) return;
+    if(e.key==="Escape"){ this.leavePuzzles(); return; }
+    if(e.key==="Enter"){ const a={won:"next",lost:"retry"}[this.puzzle.done]; if(a){ e.preventDefault(); this.puzzleAct(a); } return; }
+    const k=e.key.length===1?e.key.toLowerCase():e.key;
+    if(k==="r"){ this.puzzleAct("retry"); return; }
+    if(k==="h"){ this.puzzleAct("hint"); return; }
+    const dir={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"}[k];
+    if(dir){ e.preventDefault(); this.handleMove(dir); }
+  }
+  renderPuzzle(){
+    const L=k=>this.L(k), pz=this.puzzle, p=PUZZLES[pz.i], n=p.n;
+    const level=p.moves<=3?L("level_easy"):p.moves===4?L("level_mid"):L("level_hard");
+    let info=L("puzzle_n").replace("{i}",pz.i+1).replace("{n}",PUZZLES.length)+" · "+level;
+    if(this.cfg.puzzles_solved.includes(p.id)) info+=" · "+L("solved_mark")+" ✓";
+    const left=pz.left===1?L("move_left"):L("moves_left").replace("{k}",pz.left);
+    const sub=pz.hint?`<div class="pzsub hint">${esc(pz.hint)}</div>`:`<div class="pzsub">${esc(left)} · ${esc(L("puzzle_rule"))}</div>`;
+    let h=`<div class="screen game puzzle"><div class="schead"><h1>${L("puzzles")}</h1><button class="btn" id="pzBack">${L("back")}</button></div>
+      <div class="pzinfo">${esc(info)}</div>
+      <div class="pzgoal">${esc(L("puzzle_goal").replace("{t}",p.target).replace("{k}",p.moves))}</div>${sub}
+      <div class="boardwrap"><div id="board"><div class="grid-bg" id="gridbg" style="grid-template-columns:repeat(${n},1fr)">${'<div class="cell"></div>'.repeat(n*n)}</div><div id="tiles"></div>`;
+    if(pz.done==="won") h+=`<div class="overlay"><h2>${L("puzzle_solved")}</h2><div class="btns"><button class="btn accent" data-pz="next">${L("next")}</button><button class="btn" data-pz="retry">${L("retry")}</button></div></div>`;
+    else if(pz.done==="lost") h+=`<div class="overlay"><h2>${L("puzzle_failed")}</h2><div class="btns"><button class="btn accent" data-pz="retry">${L("retry")}</button><button class="btn" data-pz="hint">${L("hint")}</button></div></div>`;
+    h+=`</div></div><div class="pzbtns">${[["prev",L("prev")],["retry",L("retry")],["hint",L("hint")],["next",L("next")]].map(([a,t])=>
+      `<button class="btn${a==="next"&&pz.done==="won"?" accent":""}" data-pz="${a}">${t}</button>`).join("")}</div></div>`;
+    this.app.innerHTML=h;
+    document.getElementById("pzBack").onclick=()=>this.leavePuzzles();
+    this.app.querySelectorAll("[data-pz]").forEach(b=>{ b.onclick=()=>this.puzzleAct(b.dataset.pz); });
+    this.layoutTiles();
   }
   overlayKind(){
     if(this.animating) return null;
@@ -916,7 +1027,7 @@ class Game{
       <div class="top"><div class="brand"><div class="title">2049</div></div>
         <div class="scores"><div class="scorebox" id="scorebox"><div class="lbl">${L("score")}</div><div class="val" id="sval">${b.score}</div></div>
         <div class="scorebox"><div class="lbl">${L("best")}</div><div class="val" id="bval">${Math.max(this.best(),b.score)}</div></div></div></div>
-      <div class="toolbar"><button class="btn" id="toSettings">${L("settings")}</button>
+      <div class="toolbar"><div class="tbleft"><button class="btn" id="toSettings">${L("settings")}</button><button class="btn accent" id="toPuzzles">${L("puzzles")}</button></div>
         <div class="tools"><div class="sizesel"><button id="gridDown" aria-label="-">${ICON.down}</button><span>${n}×${n}</span>
           <button id="gridUp" aria-label="+">${ICON.up}</button></div>
           <button class="iconbtn" id="refresh" title="${L("new_game")}" aria-label="${L("new_game")}">${ICON.refresh}</button></div></div>
@@ -933,6 +1044,7 @@ class Game{
     this.app.innerHTML=h;
     const $=id=>document.getElementById(id);
     $("toSettings").onclick=()=>{ this.state="settings"; this.render(); };
+    $("toPuzzles").onclick=()=>this.enterPuzzles();
     $("gridUp").onclick=()=>this.changeGrid(1); $("gridDown").onclick=()=>this.changeGrid(-1);
     $("refresh").onclick=()=>this.newGame();
     $("sndIcon").onclick=()=>{ this.cfg.sound=!this.cfg.sound; saveCfg(this.cfg); this.render(); };
@@ -970,7 +1082,7 @@ class Game{
     i.style.boxShadow=tileShadow(v); t.appendChild(i); return t;
   }
   layoutTiles(){
-    if(this.state!=="game") return;
+    if(!this.playing()) return;
     const tiles=document.getElementById("tiles"), g=this.geometry(); if(!tiles||!g) return;
     tiles.innerHTML=""; const n=this.board.size;
     const isFresh=(r,c)=>this.fresh&&this.fresh.some(s=>s&&s[0]===r&&s[1]===c);
@@ -980,7 +1092,7 @@ class Game{
     this.fresh=null; this.merged=null;
   }
   animateSlide(anims){
-    if(this.state!=="game") return;
+    if(!this.playing()) return;
     const tiles=document.getElementById("tiles"), g=this.geometry(); if(!tiles||!g) return;
     tiles.innerHTML=""; const els=[];
     for(const a of anims){ const t=this.tileEl(a.value,a.from[0],a.from[1],g,a.ghost?"ghost":""); tiles.appendChild(t); els.push([t,a]); }

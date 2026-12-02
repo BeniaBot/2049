@@ -4,7 +4,7 @@
  * files are served from the cache and refreshed in the background. */
 "use strict";
 const CACHE = "2049-v1.2.0";
-const SHELL = ["./", "index.html", "brain2049.js?v=1.2.0", "avatar.png", "icon_64.png",
+const SHELL = ["./", "index.html", "brain2049.js?v=1.2.0", "puzzles2049.js?v=1.2.0", "avatar.png", "icon_64.png",
                "icon_256.png", "icon_512.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {
