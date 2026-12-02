@@ -198,6 +198,10 @@
     text-align:center;font-size:13px;font-weight:700;}
   .keybox.listening,.keybox.empty.listening{background:var(--accent);color:#fff;}   /* white even on a still-empty box (the grey 'empty' rule came later and won) */ .keybox.empty{color:var(--muted);}
   .clicknote{text-align:center;color:var(--muted);font-size:12px;margin-top:10px;}
+  .liveboxes{flex:none;display:flex;gap:6px;}
+  .livebox{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--muted);}
+  .livebox .keybox{min-width:58px;padding:8px 6px;}
+  @media (max-width:430px){ .cheatrow.live{flex-wrap:wrap;} .cheatrow.live .info{flex-basis:100%;} .liveboxes{margin-inline-start:auto;} }
 
   /* ---------- dialogs, dot, toast ---------- */
   .dim{position:fixed;inset:0;background:rgba(40,32,26,.6);z-index:100;
@@ -275,6 +279,7 @@ he: {
   prefs_title:"מקלט הרמאים והנוכלים", prefs_sub:"כאן מתאספים כל אלו שלא מספיק טובים בזכות עצמם",
   game_mode:"מצב משחק", persist_cheats:"לשמור רמאויות בין ביקורים", count_best:"לחשב רמאויות בשיא",
   assist_keys:"מקשי עזרה נסתרים", hold:"החזק", tap:"לחיצה", none:"ללא", press_key:"לחץ מקש...",
+  live_title:"שיא בלייב", live_detail:"לחיצה – קופצים ללוח מוכן, כמה מהלכים לפני האריח הגדול (גם הניקוד תואם)",
   click_to_set:"לוחצים על תיבה ואז על מקש. Backspace מנקה.",
   click_to_set_touch:"לוחצים על תיבה ובוחרים פינה נסתרת במסך.",
   visit_github:"עמוד הפרויקט ב-GitHub", opened_by:"פותח על ידי",
@@ -342,6 +347,7 @@ en: {
   prefs_title:"Refuge of Cheats & Crooks", prefs_sub:"Where everyone who isn't good enough on their own gathers",
   game_mode:"Game mode", persist_cheats:"Keep cheats between visits", count_best:"Count cheats in best",
   assist_keys:"Hidden assist keys", hold:"hold", tap:"tap", none:"None", press_key:"Press a key...",
+  live_title:"Live record", live_detail:"Tap - jumps to a ready board a few moves before the big tile (the score matches)",
   click_to_set:"Click a box, then press any key. Backspace clears.",
   click_to_set_touch:"Tap a box and pick a hidden screen corner.",
   visit_github:"Project page on GitHub", opened_by:"Developed by",
@@ -416,20 +422,46 @@ function tileShadow(v){
 
 // ---- assists ----
 const RESERVED = new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d","Escape"," ","Enter"]);
-const ACTIONS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo"];
+// "Live record" = 2049.py: a tap jumps to a ready board a few moves before the tile
+const LIVE_TARGETS = [4096, 8192, 16384], LIVE_ACTIONS = LIVE_TARGETS.map(t => "live_"+t);
+const LIVE_DEFAULT_KEYS = {live_4096:"4", live_8192:"8", live_16384:"1"};   // the digit opens its target
+const ACTIONS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo", ...LIVE_ACTIONS];
 const HOLD = new Set(["smart_spawn","force_2","force_4","spawn_corner"]);
 const DIFFICULTY_EVIL_P = {normal:0.0, hard:0.30, evil:0.75};   // = 2049.py
 
 // ---- persistence ----
-const CFG_KEY = "cfg2049", GAME_KEY = "game2049", JS_CONFIG_VERSION = 3;
+const CFG_KEY = "cfg2049", GAME_KEY = "game2049", JS_CONFIG_VERSION = 4;
 function defaultCfg(){
-  return {config_version:3, grid_size:4, language:"he", active_profile:0,
+  return {config_version:4, grid_size:4, language:"he", active_profile:0,
     highscores:{4:0,5:0,6:0},      // a best for each board size = 2049.py
     puzzles_solved:[], puzzle_at:0,
     sound:true,
     infinite:true, show_tips:true, resume_game:true, persist_cheats:false, count_cheats_in_best:false, difficulty:"normal",
     profiles:[{map:{}},{map:{force_4:"Shift"}},{map:{clean_stuck:"Shift",undo:"Control"}},
-      {map:{force_4:"Shift",clean_stuck:"c",undo:"z",spawn_corner:"Alt",smart_spawn:"x"}}]};
+      {map:{force_4:"Shift",clean_stuck:"c",undo:"z",spawn_corner:"Alt",smart_spawn:"x", ...LIVE_DEFAULT_KEYS}}]};
+}
+// A board from a strong game, a few moves before `target` (= live_record_board
+// in 2049.py): the big tiles in a snake from a corner down to a pair, a few
+// small tiles, and the score and move count tiles like these really have.
+function liveRecordBoard(n, target){
+  const t = Math.round(Math.log2(target)), rnd = k => Math.floor(Math.random()*k);
+  const path = [];
+  for(let rb=0; rb<n; rb++) for(let i=0; i<n; i++) path.push([n-1-rb, rb%2===0 ? i : n-1-i]);
+  let low = 2; while((t-low)+1 > n*n-5) low++;
+  const chain = []; for(let k=t-1; k>=low; k--) chain.push(2**k); chain.push(2**low);
+  let g = Array.from({length:n}, () => Array(n).fill(0));
+  chain.forEach((v,i) => { const [r,c] = path[i]; g[r][c] = v; });
+  const rest = path.slice(chain.length), empties = Math.max(2, Math.round(rest.length*0.3));
+  const small = n>4 ? [2,2,2,4,4,8,16,32,64] : [2,2,4,8];
+  for(let i=rest.length-1; i>0; i--){ const j = rnd(i+1); [rest[i],rest[j]] = [rest[j],rest[i]]; }
+  rest.slice(0, rest.length-empties).forEach(([r,c]) => g[r][c] = small[rnd(small.length)]);
+  for(let k=rnd(4); k>0; k--) g = g[0].map((_,c) => g.map(row => row[c]).reverse());   // turn
+  if(Math.random()<0.5) g = g.map(row => row.slice().reverse());
+  const vals = g.flat().filter(v => v);
+  let exp = 0; for(const v of vals) if(v>=4) exp += v*(Math.log2(v)-1) - 4*v/22;
+  const score = Math.floor(Math.floor(exp*(0.985+Math.random()*0.015))/4)*4;
+  const moves = Math.floor(vals.reduce((a,b) => a+b, 0)/2.2*(0.96+Math.random()*0.08));
+  return [g, score, moves];
 }
 function store(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
@@ -466,7 +498,12 @@ function loadCfg(){
     Object.assign(c, s);
     if(!s.highscores || typeof s.highscores!=="object") c.highscores = bestsFromOne(s);
     c.config_version = JS_CONFIG_VERSION;
-    if(oldVer < JS_CONFIG_VERSION){ c.profiles = defaultCfg().profiles; c.active_profile = 0; }
+    if(oldVer < 3){ c.profiles = defaultCfg().profiles; c.active_profile = 0; }
+    else if(oldVer < 4 && Array.isArray(c.profiles) && c.profiles[3] && c.profiles[3].map && typeof c.profiles[3].map==="object"){
+      // kept cheats from before: Mode 4 gets the live-record keys where free (= 2049.py)
+      const m = c.profiles[3].map, used = new Set(Object.values(m));
+      for(const [a,k] of Object.entries(LIVE_DEFAULT_KEYS)) if(!(a in m) && !used.has(k)) m[a] = k;
+    }
   }
   c = sanitize(c);
   // like every desktop launch: unless kept on purpose, each visit starts clean
@@ -587,7 +624,7 @@ class Game{
     this.board=new Board(this.cfg.grid_size);
     const s1=this.board.spawn(), s2=this.board.spawn();
     this.history=[]; this.won=false; this.keepGoing=false; this.cheatUsed=false;
-    this.armedClean=null; this.moveNo=0; this.fresh=[s1,s2];
+    this.armedClean=null; this.liveTarget=null; this.moveNo=0; this.fresh=[s1,s2];
     this.boardChanged("new"); this.saveGame();
     if(render) this.render();
   }
@@ -600,7 +637,7 @@ class Game{
       const b=new Board(n); b.grid=g.map(r=>r.slice()); b.score=st.score|0;
       if(!b.canMove() || !b.maxTile()) return false;
       this.board=b; this.history=[]; this.won=!!st.won; this.keepGoing=!!st.keepGoing;
-      this.cheatUsed=!!st.cheat; this.moveNo=st.moves|0; this.armedClean=null; this.fresh=null;
+      this.cheatUsed=!!st.cheat; this.moveNo=st.moves|0; this.armedClean=null; this.liveTarget=null; this.fresh=null;
       this.boardChanged("new");
       return true;
     }catch(e){ return false; }
@@ -652,12 +689,30 @@ class Game{
     if(IS_TOUCH) this.clearTouchArm();
     let at=null;
     if(smart){ const ch=this.smartChoice(fv,pe); at=ch[0]; fv=ch[1]; }
+    else if(this.liveTarget && this.board.maxTile()<this.liveTarget) at=this.farCell();   // nothing lands on the run
     const n=this.board.size, moved=new Map();
     for(const a of res.anims) if(!a.ghost) moved.set(a.from[0]*n+a.from[1],[a.to[0]*n+a.to[1],a.merged]);
     this.pendingMove={spawn:[fv,pe,at], merges:res.merges, gain:res.gain, dir:DIR_OF[dir], moved, cheated};
     this.animating=true;
     this.animateSlide(res.anims);
     this._finTimer=setTimeout(()=>{ this._finTimer=null; this.finalizeMove(); },120);
+  }
+  farCell(){
+    // during a live record: an empty cell as far as can be from the biggest tile (= _far_cell)
+    const g=this.board.grid, n=this.board.size; let br=0, bc=0;
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(g[r][c]>g[br][bc]){ br=r; bc=c; }
+    const cells=this.board.emptyCells(); if(!cells.length) return null;
+    const dist=([r,c])=>Math.abs(r-br)+Math.abs(c-bc), far=Math.max(...cells.map(dist));
+    const best=cells.filter(x=>dist(x)===far); return best[Math.floor(Math.random()*best.length)];
+  }
+  liveRecord(target){
+    // the 'live record' assist (= Game.live_record): a cheat like any other
+    const [grid,score,moves]=liveRecordBoard(this.board.size,target);
+    const b=new Board(this.board.size); b.grid=grid; b.score=score; this.board=b;
+    this.history=[]; this.won=this.keepGoing=b.maxTile()>=2048;
+    this.cheatUsed=true; this.armedClean=null; this.moveNo=moves; this.liveTarget=target;
+    this.fresh=null; this.merged=null; this.updateHighscore();
+    this.boardChanged("new"); this.saveGame(); this.signal(true); this.render();
   }
   smartChoice(fv,pe){
     const n=this.board.size; let cells=this.board.emptyCells();
@@ -768,6 +823,7 @@ class Game{
   showArmedDot(){ const d=this.dot; d.style.background="#8f7a66"; d.style.opacity=this.armedClean?".55":"0"; }
   doTapAction(action){
     this.finishNow();
+    if(LIVE_ACTIONS.includes(action)){ this.liveRecord(+action.slice(5)); return; }
     if(action==="undo"){
       if(this.history.length){
         this.board=this.history.pop(); this.cheatUsed=true; this.armedClean=null;
@@ -1202,11 +1258,19 @@ class Game{
       <div class="checkrow"><span>${L("count_best")}</span><button class="switch ${this.cfg.count_cheats_in_best?"on":""}" id="cbCount" role="switch" aria-checked="${this.cfg.count_cheats_in_best}"></button></div>
       <div class="sect">${L("assist_keys")}</div>`;
     for(const a of ACTIONS){
+      if(LIVE_ACTIONS.includes(a)) continue;
       const k=this.keyForAction(a), listening=this.capturing===a;
       h+=`<div class="cheatrow"><div class="info"><div class="t">${L("actions")[a]}<span class="tag ${HOLD.has(a)?"":"tap"}">${HOLD.has(a)?L("hold"):L("tap")}</span></div>
         <div class="d">${L("action_detail")[a]}</div></div>
         <button class="keybox ${listening?"listening":""} ${k?"":"empty"}" data-act="${a}">${listening?L("press_key"):esc(this.keyDisplay(k))}</button></div>`;
     }
+    h+=`<div class="cheatrow live"><div class="info"><div class="t">${L("live_title")}<span class="tag tap">${L("tap")}</span></div>
+      <div class="d">${L("live_detail")}</div></div><div class="liveboxes">`;
+    for(const a of LIVE_ACTIONS){
+      const k=this.keyForAction(a), listening=this.capturing===a;
+      h+=`<div class="livebox"><span>${a.slice(5)}</span><button class="keybox ${listening?"listening":""} ${k?"":"empty"}" data-act="${a}" aria-label="${L("live_title")} ${a.slice(5)}">${listening?L("press_key"):esc(this.keyDisplay(k))}</button></div>`;
+    }
+    h+=`</div></div>`;
     h+=`<div class="clicknote">${IS_TOUCH?L("click_to_set_touch"):L("click_to_set")}</div></div>`;
     this.app.innerHTML=h;
     const $=id=>document.getElementById(id), n=this.cfg.profiles.length;
