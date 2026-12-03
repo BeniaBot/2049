@@ -1747,6 +1747,12 @@ class Game:
         self._tip = None               # tip on screen (brain.Tip)
         self._tip_told = None          # the last tip the coach heard was really seen
         self._tip_since = 0.0
+        self._fx = []                  # short effects on screen (see _tip_started)
+        self._tip_drawn = None         # the tip the card shows (its entrance runs from _tip_in_t0)
+        self._tip_in_t0 = 0.0
+        self._tip_anim_len = 0.0
+        self._tip_cells = []           # the tiles that tip is about (a frame around them)
+        self._tip_out = None           # (tip, start) - a card fading out
         self._armed_clean = None       # (tag, cell) - removed on next move
         self._live_target = None       # the live-record assist, until made
         self._move_no = 0
@@ -1857,7 +1863,11 @@ class Game:
         return pygame.mixer.Sound(buffer=out.tobytes())
 
     _TONE_SPECS = {"merge": ([523, 659], 90, 0.35), "spawn": ([392], 55, 0.22),
-                   "win": ([523, 659, 784], 300, 0.4)}
+                   "win": ([523, 659, 784], 300, 0.4),
+                   # a new biggest tile: a brighter chord for each step up
+                   "cele0": ([784, 988], 110, 0.22), "cele1": ([659, 784], 140, 0.28),
+                   "cele2": ([523, 659, 784], 180, 0.3), "cele3": ([523, 659, 784, 1047], 260, 0.33),
+                   "cele4": ([392, 523, 659, 784, 1047], 340, 0.36)}
     # merge pitch rises with the tile made: 4 is the lowest note, each
     # doubling climbs the C-major scale, so chained merges sound melodic
     _SCALE = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88,
@@ -2267,6 +2277,7 @@ class Game:
         self._analysis = None
         if how == "new":
             self._tip = None
+            self._fx = []
         if not self.cfg.get("show_tips", True):
             # tips off: no analysis after every move (CPU, battery); the
             # assists that need one make it on the spot (_analysis_now)
@@ -2574,11 +2585,30 @@ class Game:
 
         # --- the coach's tip (below the board) when tips are on ---
         tip = self._tip
-        if tip is not None and self.cfg.get("show_tips", False) and overlay is None:
-            self._draw_tip(tip)
+        shown = tip if (tip is not None and self.cfg.get("show_tips", False)
+                        and overlay is None) else None
+        if shown is not self._tip_drawn:
+            old = self._tip_drawn
+            self._tip_drawn = shown
+            if shown is not None:
+                self._tip_started(shown)
+            else:
+                self._tip_cells = []
+                if old is not None and overlay is None and self.cfg.get("show_tips", False):
+                    self._tip_out = (old, time.monotonic())     # it fades out
+        self._draw_fx_board()
+        if shown is not None:
+            self._tip_out = None
+            self._draw_tip_animated(shown)
             if tip is not self._tip_told:   # drawn: the player can read it now -
                 self._tip_told = tip        # only that counts as said (Coach.shown)
                 self.coach.shown(tip)
+        elif self._tip_out is not None:
+            old, t0 = self._tip_out
+            p = (time.monotonic() - t0) / self.FX_TIP_OUT
+            if p < 1:
+                self._with_alpha(self._tip_rect(old), 1 - p, lambda: self._draw_tip(old))
+        self._draw_fx_top()
 
         # in-game toast (settings confirmations etc. - never for assists)
         self._draw_toast()
@@ -2657,7 +2687,226 @@ class Game:
             self.screen.rect(w, pygame.Rect(cx - 1.25, cy - 5.6, 2.5, 7.0), border_radius=1)
             self.screen.circle(w, (cx, cy + 4.0), 1.45)
 
-    def _draw_tip(self, tip):
+    # ---- tip animations: short (600 ms at most), never over the board, never
+    # holding a move back (they only draw); a slower computer (the lower
+    # render quality) gets the plain version, tips off = none at all ----
+    FX_TIP_IN, FX_TIP_OUT = 0.18, 0.15
+    _CORNER_KEYS = ("tip_corner_back", "tip_corner_forced", "tip_corner_goal", "tip_corner_lost")
+
+    def _fx_low(self):
+        return self._quality < RENDER_QUALITIES[0]
+
+    def _fx_alive(self):
+        now = time.monotonic()
+        if self._fx:
+            self._fx = [f for f in self._fx if now - f["t0"] < f["dur"]]
+        if self._tip_out is not None and now - self._tip_out[1] >= self.FX_TIP_OUT:
+            self._tip_out = None
+        return bool(self._fx or self._tip_out or
+                    (self._tip_drawn is not None and now - self._tip_in_t0 < self._tip_anim_len))
+
+    def _with_alpha(self, rect, alpha, draw):
+        """Draw something half see-through: draw it, then blend it over what
+        was there (a small region only - cheap, and the same on every surface)."""
+        if alpha >= 0.995:
+            draw(); return
+        surf = self._render_surf
+        r = self.screen._rz(pygame.Rect(rect)).clip(surf.get_rect())
+        if r.w <= 0 or r.h <= 0:
+            return
+        under = surf.subsurface(r).copy()
+        draw()
+        over = surf.subsurface(r).copy()
+        surf.blit(under, r.topleft)
+        over.set_alpha(max(0, int(255 * alpha)))
+        surf.blit(over, r.topleft)
+
+    def _cells_of(self, value):
+        g, n = self.board.grid, self.board.size
+        return [(r, c) for r in range(n) for c in range(n) if g[r][c] == value]
+
+    def _tip_started(self, tip):
+        """A tip just came on screen: its entrance, the tiles it is about,
+        and - for a milestone - the celebration that goes with it."""
+        now = time.monotonic()
+        self._tip_in_t0 = now
+        p, k, n = tip.params, tip.key, self.board.size
+        top = self.board.max_tile()
+        cells = []
+        if tip.track is not None and 0 <= tip.track < n * n:
+            cells = [divmod(tip.track, n)]
+        elif k in ("tip_two_join", "tip_two_apart"):
+            cells = self._cells_of(p.get("value", top))[:2]
+        elif k in self._CORNER_KEYS:
+            cells = self._cells_of(top)[:1]
+        self._tip_cells = cells
+        self._tip_anim_len = 1.2 if cells else 0.5
+        if "dir" in p and not self._fx_low():
+            self._fx.append({"kind": "edge", "dir": brain.DIR_NAMES[p["dir"]], "t0": now, "dur": 0.6})
+        if k == "tip_good_record":
+            v = p.get("value", top)
+            first = "prev" in p and (p.get("prev") or 0) < v
+            tier = 4 if v >= 4096 else 3 if v >= 2048 else 2 if v >= 1024 else 1
+            at = self._cells_of(v)[:1]
+            if at:
+                parts = []
+                if first and tier >= 3 and not self._fx_low():
+                    k_n = 14 if tier == 3 else 24
+                    for i in range(k_n):
+                        a = 2 * math.pi * i / k_n + random.uniform(-0.2, 0.2)
+                        parts.append((a, random.uniform(40, 70 if tier == 3 else 95),
+                                      random.uniform(3.5, 5.5),
+                                      random.choice(((237, 194, 46), (246, 94, 59), (237, 124, 66),
+                                                     (255, 255, 255)))))
+                self._fx.append({"kind": "cele", "cell": at[0], "tier": tier if first else 0,
+                                 "parts": parts, "t0": now, "dur": 0.6})
+            self.play_sound("cele%d" % (tier if first else 0))
+        elif k == "tip_good_best":
+            self._fx.append({"kind": "best", "t0": now, "dur": 0.6})
+        elif k == "tip_good_streak":
+            at = self._cells_of(top)[:1]
+            if at:
+                self._fx.append({"kind": "spark", "cell": at[0], "t0": now, "dur": 0.6})
+        elif k == "tip_good_precise":
+            self._fx.append({"kind": "check", "t0": now, "dur": 0.6})
+
+    def _tip_rect(self, tip):
+        """Where the card of this tip is (logical), its shadow included."""
+        txt = self.tip_text(tip)
+        bx0, by0, board_px, gap, cell = self.board_geometry()
+        lines = self._wrap(txt, self.f_tiny, self.W - 48 - 60)[:2] if txt else []
+        if not lines:
+            return pygame.Rect(0, 0, 0, 0)
+        tw = max(self.f_tiny.size(ln)[0] for ln in lines) / self.SS
+        bw = min(self.W - 48, tw + 60)
+        bh = 14 + 21 * len(lines)
+        return pygame.Rect(self.W/2 - bw/2 - 6, by0 + board_px + 2, bw + 12, bh + 16)
+
+    def _draw_tip_animated(self, tip):
+        t = time.monotonic() - self._tip_in_t0
+        if self._fx_low():
+            self._draw_tip(tip); return
+        p = min(1.0, t / self.FX_TIP_IN)
+        e = 1 - (1 - p) ** 3                              # ease out
+        tone = self.tip_tone(tip)
+        dx = 0.0
+        badge, glow = 1.0, 0.0
+        if tone == "warn" and t < 0.42:                   # a warning: one short shake
+            dx = 3.0 * math.sin(t * 2 * math.pi * 6) * (1 - t / 0.42)
+        elif tone == "praise" and t < 0.32:               # praise: the badge pops
+            badge = 1 + 0.28 * math.sin(math.pi * t / 0.32)
+        elif tone == "gold" and t < 0.5:                  # a tip: the bulb lights up
+            glow = math.sin(math.pi * t / 0.5)
+        r = self._tip_rect(tip).inflate(16, 4)
+        self._with_alpha(r, e, lambda: self._draw_tip(tip, dy=6 * (1 - e), dx=dx,
+                                                      pop=badge, glow=glow))
+
+    def _draw_fx_board(self):
+        """Effects that belong to the board (drawn over the tiles, under the card)."""
+        now = time.monotonic()
+        low = self._fx_low()
+        # the tiles the tip is about: a frame that pulses twice, then stays
+        if self._tip_cells and self._tip_drawn is not None:
+            tone = self.tip_tone(self._tip_drawn)
+            col = self.TIP_TONES[tone][2]
+            t = now - self._tip_in_t0
+            pulse = 0.0 if (low or t > 1.2) else 0.5 - 0.5 * math.cos(t * 2 * math.pi / 0.6)
+            for (r, c) in self._tip_cells:
+                x, y, cs = self.cell_rect(r, c)
+                rr = pygame.Rect(x, y, cs, cs).inflate(6 + 4 * pulse, 6 + 4 * pulse)
+                self.screen.rect(col, rr, 3, border_radius=9)
+        bx0, by0, board_px, _, _ = self.board_geometry()
+        for f in self._fx:
+            t = (now - f["t0"]) / f["dur"]
+            if t >= 1:
+                continue
+            k = f["kind"]
+            if k == "edge":
+                # a soft flash along the board side the arrow points to
+                a = math.sin(math.pi * t)
+                d = f["dir"]
+                if d in ("left", "right"):
+                    x = bx0 - 9 if d == "left" else bx0 + board_px + 4
+                    rr = pygame.Rect(x, by0 + 14, 5, board_px - 28)
+                else:
+                    y = by0 - 9 if d == "up" else by0 + board_px + 3
+                    rr = pygame.Rect(bx0 + 14, y, board_px - 28, 5)
+                self._with_alpha(rr.inflate(2, 2), 0.85 * a,
+                                 lambda rr=rr: self.screen.rect(ACCENT, rr, border_radius=3))
+            elif k == "cele":
+                x, y, cs = self.cell_rect(*f["cell"])
+                cx, cy = x + cs / 2, y + cs / 2
+                tier = f["tier"]
+                rings = 1 if tier <= 1 else 2
+                if tier >= 2 and t < 0.6:                 # 1024 and up: a warm halo round the tile
+                    a = 0.8 * math.sin(math.pi * t / 0.6)
+                    rr = pygame.Rect(x, y, cs, cs).inflate(10, 10)
+                    self._with_alpha(rr.inflate(4, 4), a, lambda rr=rr: (
+                        self.screen.rect((255, 226, 140), rr, 6, border_radius=13)))
+                for i in range(rings):
+                    ti = (t - 0.18 * i) / (1 - 0.18 * i)
+                    if ti <= 0:
+                        continue
+                    grow = 3 + (18 if tier else 9) * (1 - (1 - ti) ** 2)
+                    rr = pygame.Rect(x, y, cs, cs).inflate(grow * 2, grow * 2)
+                    edge = (230, 160, 20) if tier >= 2 else (237, 124, 66)
+                    def ring(rr=rr, edge=edge, w=3 if tier else 2):
+                        self.screen.rect(edge, rr, w + 2, border_radius=12)
+                        self.screen.rect((255, 255, 255), rr.inflate(-3, -3), w - 1, border_radius=10)
+                    self._with_alpha(rr.inflate(8, 8), 0.95 * (1 - ti), ring)
+                for (ang, dist, size, col) in f["parts"]:
+                    e = 1 - (1 - t) ** 2
+                    px = cx + math.cos(ang) * (cs / 2 + dist * e)
+                    py = cy + math.sin(ang) * (cs / 2 + dist * e)
+                    sz = size * (1 - t) ** 0.5
+                    if sz > 0.6:
+                        self.screen.circle(col, (px, py), sz)
+            elif k == "spark":
+                # a small spark on the corner of the biggest tile
+                x, y, cs = self.cell_rect(*f["cell"])
+                n = self.board.size
+                r_, c_ = f["cell"]
+                kx = x + (cs if c_ == n - 1 else 0)
+                ky = y + (cs if r_ == n - 1 else 0)
+                a = math.sin(math.pi * t)
+                for i in range(6):
+                    ang = math.pi / 3 * i + t
+                    l1, l2 = 4 + 6 * t, 9 + 10 * t
+                    self._with_alpha(pygame.Rect(kx - 22, ky - 22, 44, 44), a,
+                                     lambda ang=ang, l1=l1, l2=l2: self.screen.line(
+                                         (255, 236, 170), (kx + math.cos(ang) * l1, ky + math.sin(ang) * l1),
+                                         (kx + math.cos(ang) * l2, ky + math.sin(ang) * l2), 2.2))
+            elif k == "check":
+                # a small green check over the board's top corner, in and out
+                a = math.sin(math.pi * t)
+                rtl = self.is_rtl()
+                cx = bx0 + 22 if rtl else bx0 + board_px - 22
+                cy = by0 + 22
+                rr = pygame.Rect(cx - 15, cy - 15, 30, 30)
+                def draw(cx=cx, cy=cy):
+                    self.screen.circle((60, 152, 74), (cx, cy), 13)
+                    self.screen.line((255, 255, 255), (cx - 6, cy + 0.5), (cx - 1.5, cy + 5), 2.6)
+                    self.screen.line((255, 255, 255), (cx - 1.5, cy + 5), (cx + 6.5, cy - 4.5), 2.6)
+                self._with_alpha(rr, a, draw)
+
+    def _draw_fx_top(self):
+        """Effects over the header: the BEST box lights up on a new best."""
+        now = time.monotonic()
+        for f in self._fx:
+            if f["kind"] != "best":
+                continue
+            t = (now - f["t0"]) / f["dur"]
+            if t >= 1:
+                continue
+            a = math.sin(math.pi * t)           # a glowing frame - the number stays clear
+            box = pygame.Rect(self.W - 24 - 118, 26, 118, 56)
+            grow = 3 + 4 * t
+            self._with_alpha(box.inflate(22, 22), a, lambda box=box, grow=grow: (
+                self.screen.rect((255, 220, 150), box.inflate(grow * 2 + 6, grow * 2 + 6), 4,
+                                 border_radius=14),
+                self.screen.rect(ACCENT, box.inflate(grow * 2, grow * 2), 3, border_radius=12)))
+
+    def _draw_tip(self, tip, dy=0.0, dx=0.0, pop=1.0, glow=0.0):
         txt = self.tip_text(tip)
         if not txt:
             return
@@ -2668,22 +2917,24 @@ class Game:
         tw = max(self.f_tiny.size(ln)[0] for ln in lines) / self.SS
         bw = min(self.W - 48, tw + 60)
         bh = 14 + 21 * len(lines)
-        bx = self.W/2 - bw/2
-        by = by0 + board_px + 8
+        bx = self.W/2 - bw/2 + dx
+        by = by0 + board_px + 8 + dy
         tone = self.tip_tone(tip)
-        bg, border, badge = self.TIP_TONES[tone]
+        bg, border, bcol = self.TIP_TONES[tone]
         card = pygame.Rect(bx, by, bw, bh)
         self.screen.card(bg, card, radius=10, shadow=True)
         self.screen.rect(border, card, 1.5, border_radius=10)
         r = 10
         cx = (bx + bw - 8 - r) if rtl else (bx + 8 + r)
         cy = by + bh / 2
-        self.screen.circle(badge, (cx, cy), r)
+        if glow > 0:                                # the bulb lighting up: a warm halo
+            self.screen.circle((255, 226, 140), (cx, cy), r + 1 + 4 * glow)
+        self.screen.circle(bcol, (cx, cy), r * pop)
         self._tip_icon(tone, cx, cy)
         shift = -(r + 4) if rtl else (r + 4)       # the text centred beside the badge
         for i, ln in enumerate(lines):
             tt = self.f_tiny.render(self.shape(ln), True, TEXT_DARK)
-            self.screen.blit(tt, (self.W/2 - tt.get_width()/2/self.SS + shift,
+            self.screen.blit(tt, (self.W/2 - tt.get_width()/2/self.SS + shift + dx,
                                   by + 7 + 21*i))
 
     def _tri(self, rect, direction):
@@ -4174,7 +4425,7 @@ class Game:
         """Is anything on screen moving or counting down?"""
         return bool(self.animating or self.pop_tiles or self.toast
                     or self.flash or self._score_pops
-                    or self.capturing_action is not None)
+                    or self.capturing_action is not None or self._fx_alive())
 
     def frame(self, dt):
         """One frame: input already handled; advance, think, draw."""

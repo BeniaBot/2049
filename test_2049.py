@@ -1620,6 +1620,64 @@ class TestGameFlow(unittest.TestCase):
             gm._live_target = None
             self.set_board([[2, 0, 0, 0], Z, Z, Z])
 
+    def test_tip_animations_are_short_and_stay_out_of_the_way(self):
+        gm = self.game
+        saved = gm.cfg.get("show_tips"), gm.cfg.get("sound"), gm.cfg.get("render_quality"), gm._quality
+        try:
+            gm.cfg["show_tips"] = True; gm.cfg["sound"] = False
+            gm._set_quality(max(g.RENDER_QUALITIES))     # a computer that draws sharp
+            self.set_board([[2, 4, 8, 2], [4, 16, 32, 0], [8, 64, 256, 0], [128, 512, 2048, 0]])
+
+            def show(key, params, track=None):
+                gm._tip = None; gm.frame(1 / 60)
+                gm._fx = []
+                gm._tip = B.Tip(key, 3, 0, params, kind="praise", track=track)
+                gm._tip_since = time.monotonic()
+                gm._force_draw = True; gm.frame(1 / 60)
+                return [f["kind"] for f in gm._fx]
+
+            # a first 2048: rings and particles, all of it gone within 600 ms
+            self.assertEqual(show("tip_good_record", {"value": 2048, "prev": 1024}), ["cele"])
+            self.assertEqual(gm._fx[0]["tier"], 3); self.assertTrue(gm._fx[0]["parts"])
+            self.assertTrue(all(f["dur"] <= 0.6 for f in gm._fx))
+            self.assertTrue(gm._busy())                  # frames keep coming meanwhile
+            for f in gm._fx:
+                f["t0"] -= 0.61
+            gm._tip_in_t0 -= 1.3
+            self.assertFalse(gm._fx_alive())
+            gm.frame(1 / 60)
+            # the same tile again, or a game that does not count: only a small ring
+            show("tip_good_record", {"value": 2048, "prev": 2048})
+            self.assertEqual((gm._fx[0]["tier"], gm._fx[0]["parts"]), (0, []))
+            show("tip_good_record", {"value": 2048})
+            self.assertEqual(gm._fx[0]["tier"], 0)
+            # the tiles a tip is about get a frame
+            show("tip_corner_back", {"value": 2048})
+            self.assertEqual(gm._tip_cells, [(3, 2)])
+            show("tip_two_join", {"value": 4})
+            self.assertEqual(sorted(gm._tip_cells), [(0, 1), (1, 0)])
+            show("tip_review_merge", {"dir": 1, "value": 4}, track=5)
+            self.assertEqual(gm._tip_cells, [(1, 1)])
+            self.assertIn("edge", [f["kind"] for f in gm._fx])  # an arrow: that side flashes
+            self.assertEqual(gm._fx[0]["dir"], "right")
+            self.assertEqual(show("tip_good_best", {}), ["best"])
+            # a slower computer: the plain version - no particles, no flash, no shake
+            gm._set_quality(min(g.RENDER_QUALITIES))
+            show("tip_good_record", {"value": 2048, "prev": 1024})
+            self.assertEqual(gm._fx[0]["parts"], [])
+            self.assertNotIn("edge", show("tip_review_merge", {"dir": 1, "value": 4}))
+            # a tip with nothing to say draws nothing, and does not break the frame
+            show("tip_no_such_key", {})
+            # tips off: no animation at all
+            gm.cfg["show_tips"] = False
+            self.assertEqual(show("tip_good_best", {}), [])
+            self.assertEqual(gm._tip_cells, [])
+        finally:
+            gm.cfg["show_tips"], gm.cfg["sound"] = saved[:2]
+            gm._set_quality(saved[3]); gm.cfg["render_quality"] = saved[2]
+            gm._tip = None; gm._fx = []
+            gm._board_changed("resync"); self.settle()
+
     def test_game_over_is_a_strip_under_the_board_with_the_records(self):
         gm = self.game
         dead = [[2, 4, 8, 16], [4, 8, 16, 32], [8, 16, 32, 64], [16, 32, 64, 2048]]
