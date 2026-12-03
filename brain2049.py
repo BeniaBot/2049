@@ -1445,14 +1445,19 @@ class Coach:
             cands.append(Tip("tip_good_freed", PRIO_PRAISE, m,
                              max_moves=2, kind="praise", max_secs=3.5))
         if p is not None and a.max_rank > p.max_rank and not cheated:
-            # first: above anything this player ever reached on this board size
-            first = self.best_ever is not None and a.max_rank > self.best_ever
-            if first:
+            # prev: the biggest tile this player made before, on this board
+            # size, in any game (0: none yet) - the UI tells a first ever from
+            # the old best again and from one more of many. Unknown (None, a
+            # game that does not count): no "prev", a plain word of praise.
+            prev = self.best_ever
+            if prev is not None and a.max_rank > prev:
                 self.best_ever = a.max_rank
             if a.max_rank >= RECORD_RANK:
-                cands.append(Tip("tip_good_record", PRIO_PRAISE, m,
-                                 {"value": 1 << a.max_rank, "first": first}, max_moves=2,
-                                 kind="praise", max_secs=3.5))
+                params = {"value": 1 << a.max_rank}
+                if prev is not None:
+                    params["prev"] = (1 << prev) if prev > 0 else 0
+                cands.append(Tip("tip_good_record", PRIO_PRAISE, m, params,
+                                 max_moves=2, kind="praise", max_secs=3.5))
         if a.corner and a.max_rank >= 6:
             before = self.streak
             self.streak += steps
@@ -1485,8 +1490,11 @@ class Coach:
                     k = "stuck" if top.key in STUCK_KEYS else \
                         "review" if top.key in REVIEW_KEYS else top.key
                     if top.key in VARIED:        # which of its wordings: the next one
-                        top.params["n"] = self.said.get(top.key, 0)
-                        self.said[top.key] = top.params["n"] + 1
+                        said = top.key           # (a record: counted for each value)
+                        if top.key == "tip_good_record":
+                            said = "%s:%d" % (top.key, top.params["value"])
+                        top.params["n"] = self.said.get(said, 0)
+                        self.said[said] = top.params["n"] + 1
                     self.last[k] = m
                     if top.key in OPEN_TIPS:     # (said: once it is shown)
                         self.last["tip_early"] = m
