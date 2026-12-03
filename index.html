@@ -117,6 +117,18 @@
   .tip .arrow{font-weight:700;unicode-bidi:isolate;}
   .tip>span:last-child{text-wrap:pretty;}   /* no lone word on a tip's last line */
   @keyframes tipin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  /* game over: a strip under the board - never over it */
+  .overstrip{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;
+    background:var(--btn);color:var(--light);border-radius:var(--r-md);padding:8px 8px 8px 16px;
+    box-shadow:var(--shadow);animation:tipin .3s ease .15s backwards;margin-bottom:8px;}
+  [dir="rtl"] .overstrip{padding:8px 16px 8px 8px;}
+  .overstrip .txt{flex:1;min-width:0;}
+  .overstrip .t{font-size:17px;font-weight:700;line-height:1.2;}
+  .overstrip .rec{font-size:13px;font-weight:600;color:#ffe2a0;margin-top:2px;}
+  .overstrip .sub{font-size:12.5px;color:#e2d6c8;margin-top:2px;}
+  .overstrip .dot{opacity:.7;margin:0 3px;}
+  .overstrip .p{white-space:nowrap;}
+  .overstrip .btn{flex:none;}
 
   .bottombar{display:flex;justify-content:space-between;align-items:center;gap:10px;
     color:var(--muted);font-size:13px;}
@@ -266,6 +278,7 @@ he: {
   score:"ניקוד", best:"שיא", new_game:"משחק חדש", settings:"הגדרות", back:"חזרה",
   you_win:"הגעת ל-2048!", keep_playing:"המשך לשחק",
   game_over:"המשחק נגמר", press_new:"Enter – משחק חדש",
+  over_best:"שיא חדש: {score}", over_tile:"לראשונה: {tile}",
   hint_keys:"משחקים בחצים, ב-<span dir=\"ltr\">WASD</span> או בגרירה", hint_touch:"מחליקים על הלוח כדי לשחק",
   grid_size:"גודל לוח", language:"שפה", difficulty:"רמת קושי",
   diff_normal:"רגיל", diff_hard:"קשה", diff_evil:"מרושע", sound:"צלילים", on:"דלוק", off:"כבוי",
@@ -353,6 +366,7 @@ en: {
   score:"SCORE", best:"BEST", new_game:"New game", settings:"Settings", back:"Back",
   you_win:"You reached 2048!", keep_playing:"Keep playing",
   game_over:"Game over", press_new:"Enter – new game",
+  over_best:"New best: {score}", over_tile:"Your first {tile}!",
   hint_keys:"Play with the arrows, WASD or a drag", hint_touch:"Swipe on the board to play",
   grid_size:"Grid size", language:"Language", difficulty:"Difficulty",
   diff_normal:"Normal", diff_hard:"Hard", diff_evil:"Evil", sound:"Sound", on:"On", off:"Off",
@@ -690,7 +704,7 @@ class Game{
     this.board=new Board(this.cfg.grid_size);
     const s1=this.board.spawn(), s2=this.board.spawn();
     this.history=[]; this.won=false; this.keepGoing=false; this.cheatUsed=false;
-    this.armedClean=null; this.liveTarget=null; this.moveNo=0; this.fresh=[s1,s2];
+    this.armedClean=null; this.liveTarget=null; this.moveNo=0; this.fresh=[s1,s2]; this.records={};
     this.boardChanged("new"); this.saveGame();
     if(render) this.render();
   }
@@ -704,6 +718,8 @@ class Game{
       if(!b.canMove() || !b.maxTile()) return false;
       this.board=b; this.history=[]; this.won=!!st.won; this.keepGoing=!!st.keepGoing;
       this.cheatUsed=!!st.cheat; this.moveNo=st.moves|0; this.armedClean=null; this.liveTarget=null; this.fresh=null;
+      const rec=st.records&&typeof st.records==="object"?st.records:{}; this.records={};
+      for(const k of ["score","tile"]) if(Number.isInteger(rec[k])) this.records[k]=rec[k];
       this.boardChanged("new");
       return true;
     }catch(e){ return false; }
@@ -711,7 +727,7 @@ class Game{
   saveGame(){
     if(!this.board.canMove()){ try{ localStorage.removeItem(GAME_KEY); }catch(e){} return; }
     store(GAME_KEY,{v:1,size:this.board.size,grid:this.board.grid,score:this.board.score,won:this.won,
-      keepGoing:this.keepGoing,cheat:this.cheatUsed,moves:this.moveNo});
+      keepGoing:this.keepGoing,cheat:this.cheatUsed,moves:this.moveNo,records:this.records||{}});
   }
   best(){ return this.cfg.highscores[this.board.size] || 0; }      // of the board being played
   bestTile(){ return (this.cfg.best_tiles||{})[this.board.size] || 0; }
@@ -720,8 +736,11 @@ class Game{
     if(!this.countsForBest()) return;
     let dirty=false;
     const top=this.board.maxTile();
-    if(top>this.bestTile()){ (this.cfg.best_tiles=this.cfg.best_tiles||{})[this.board.size]=top; dirty=true; }
-    if(this.board.score>this.best()){ this.cfg.highscores[this.board.size]=this.board.score; dirty=true; }
+    const rec=this.records||(this.records={});
+    if(top>this.bestTile()){ if(top>=256) rec.tile=top;            // a first 256 and up: a line at the end
+      (this.cfg.best_tiles=this.cfg.best_tiles||{})[this.board.size]=top; dirty=true; }
+    if(this.board.score>this.best()){ if(this.best()>0) rec.score=this.board.score;   // the very first game is no record
+      this.cfg.highscores[this.board.size]=this.board.score; dirty=true; }
     if(dirty) saveCfg(this.cfg);
   }
   heldParams(){
@@ -1068,7 +1087,7 @@ class Game{
   enterPuzzles(){
     this.finishNow();
     this.stash={board:this.board, history:this.history, won:this.won, keepGoing:this.keepGoing,
-      cheatUsed:this.cheatUsed, moveNo:this.moveNo, armedClean:this.armedClean, tip:this.tip};
+      cheatUsed:this.cheatUsed, moveNo:this.moveNo, armedClean:this.armedClean, tip:this.tip, records:this.records};
     clearTimeout(this._anaTimer); this.pending.clear();
     this.state="puzzle"; this.loadPuzzle(this.cfg.puzzle_at||0);
   }
@@ -1173,7 +1192,6 @@ class Game{
           <button class="iconbtn" id="refresh" title="${L("new_game")}" aria-label="${L("new_game")}">${ICON.refresh}</button></div></div>
       <div class="boardwrap"><div id="board"><div class="grid-bg" id="gridbg" style="grid-template-columns:repeat(${n},1fr)">${'<div class="cell"></div>'.repeat(n*n)}</div><div id="tiles"></div>`;
     if(ov==="won") h+=`<div class="overlay"><h2>${L("you_win")}</h2><div class="btns"><button class="btn accent" id="ovKeep">${L("keep_playing")}</button><button class="btn" id="ovNew">${L("new_game")}</button></div></div>`;
-    else if(ov==="over") h+=`<div class="overlay"><h2>${L("game_over")}</h2><div class="btns"><button class="btn accent" id="ovNew">${L("new_game")}</button></div>${IS_TOUCH?"":`<div class="hint">${L("press_new")}</div>`}</div>`;
     h+=`</div></div><div class="tiparea" id="tiparea"></div>
       <div class="bottombar"><div class="icons">
         <button class="bicon ${this.cfg.sound?"":"off"}" id="sndIcon" title="${this.cfg.sound?L("sound_on"):L("sound_off")}" aria-label="${L("sound")}">${this.cfg.sound?ICON.soundOn:ICON.soundOff}</button>
@@ -1257,10 +1275,24 @@ class Game{
   renderTip(){
     const el=document.getElementById("tiparea"); if(!el) return;
     const t=this.tip;
-    if(!t || !this.cfg.show_tips || this.overlayKind()){ el.innerHTML=""; return; }
+    const ov=this.overlayKind();
+    if(ov==="over"){ this.renderOverStrip(el); return; }
+    if(!t || !this.cfg.show_tips || ov){ el.innerHTML=""; return; }
     const tone=t.kind==="praise"?"praise":(t.kind==="info"||t.key==="tip_corner_goal")?"gold":"warn";
     el.innerHTML=`<div class="tip ${tone}"><span class="badge">${TIP_ICONS[tone]}</span><span>${this.tipText(t)}</span></div>`;
     if(t!==this.tipTold){ this.tipTold=t; this.coach.shown(t); }   // seen: only that counts as said
+  }
+  renderOverStrip(el){
+    // game over (lost): a strip under the board where the tip goes - the board
+    // stays in full view, so the last moves can be looked over (= _over_strip)
+    const L=k=>this.L(k), rec=this.records||{}, parts=[];
+    if(rec.score) parts.push(`<span class="p">${L("over_best").replace("{score}",`<bdi>${rec.score.toLocaleString("en-US")}</bdi>`)}</span>`);
+    if(rec.tile) parts.push(`<span class="p">${L("over_tile").replace("{tile}",`<bdi>${rec.tile}</bdi>`)}</span>`);
+    const sub=parts.length?`<div class="rec">${parts.join(" <span class=\"dot\">•</span> ")}</div>`
+      :(IS_TOUCH?"":`<div class="sub">${L("press_new")}</div>`);
+    el.innerHTML=`<div class="overstrip"><div class="txt"><div class="t">${L("game_over")}</div>${sub}</div>
+      <button class="btn accent" id="ovNew">${L("new_game")}</button></div>`;
+    document.getElementById("ovNew").onclick=()=>this.newGame();
   }
   changeGrid(delta){ const s=[4,5,6]; let i=s.indexOf(this.cfg.grid_size); i=(i+delta+s.length)%s.length;
     this.cfg.grid_size=s[i]; saveCfg(this.cfg); this.newGame(); }
