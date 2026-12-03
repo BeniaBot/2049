@@ -57,6 +57,8 @@ def summary(a, tip):
 def main():
     games = []
     coach = B.Coach()          # one coach for all games, as in a session: the
+    coach.best_ever = 0        # a new player: records carry "prev" (3.12.2026)
+    said = {}                  # tip key -> times it came up (what was compared)
     for gi in range(GAMES):    # course of general tips goes on from game to game
         n = (4, 4, 5, 4, 6, 4)[gi % 6]
         rng = random.Random(900 + gi)
@@ -73,16 +75,26 @@ def main():
                 break
             d = pol(b, n, rng)
             mm = moved_map(b, n, d)
+            pb, pa = b, a
             b, _ = B.move(b, n, d)
             b = spawn(b, n, rng)
             a = B.Analysis(b, n)
-            tip = coach.on_move(d, mm, a)
+            rs = mv == 40              # 'a new best score', once a game
+            tip = coach.on_move(d, mm, a, record_score=rs)
             if tip is not None and tip is not seen:
                 coach.shown(tip)
+                said[tip.key] = said.get(tip.key, 0) + 1
             seen = tip
-            steps.append({"board": list(b), "dir": d,
+            e = summary(a, tip)
+            # the assists' cells and the review's reasons, on the same boards
+            e["evil"] = B.evil_cells(b, n, 1)
+            e["far"] = B.far_cells(b, n)
+            e["merged"] = [B.merged_ranks(pb, n, x) for x in B.DIRS]
+            e["why"] = [list(B.review_reason(pb, n, x, pa.best)) if x in pa.values
+                        and pa.best is not None else None for x in B.DIRS]
+            steps.append({"board": list(b), "prev": list(pb), "dir": d, "rs": rs,
                           "moved": [[k, v[0], v[1]] for k, v in mm.items()],
-                          "expect": summary(a, tip)})
+                          "expect": e})
         games.append({"n": n, "steps": steps})
     probe = os.path.join(tempfile.mkdtemp(), "parity.json")
     with open(probe, "w", encoding="utf-8") as f:
@@ -95,13 +107,15 @@ const close = (x, y) => (x === null && y === undefined) || (x === undefined && y
   (x === y) || (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x)));
 const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const coach = new B.Coach();
+coach.bestEver = 0;
 let seen = null;
 for (const g of games) {
   g.steps.forEach((s, k) => {
     const a = new B.Analysis(s.board, g.n);
     let tip;
     if (k === 0) { coach.newGame(a); tip = coach.current; }
-    else tip = coach.onMove(s.dir, new Map(s.moved.map(m => [m[0], [m[1], m[2]]])), a, false);
+    else tip = coach.onMove(s.dir, new Map(s.moved.map(m => [m[0], [m[1], m[2]]])), a, false,
+                            1, null, s.rs);
     if (tip && tip !== seen) coach.shown(tip);
     seen = tip;
     const e = s.expect, why = [];
@@ -119,6 +133,14 @@ for (const g of games) {
     if (e.safest !== a.safest()) why.push('safest');
     const jt = tip ? [tip.key, tip.params, tip.track] : null;
     if (!same(e.tip, jt)) why.push('tip ' + JSON.stringify(e.tip) + ' vs ' + JSON.stringify(jt));
+    if (k > 0) {
+      if (!same(e.evil, B.evilCells(s.board, g.n, 1))) why.push('evil');
+      if (!same(e.far, B.farCells(s.board, g.n))) why.push('far');
+      if (!same(e.merged, B.DIRS.map(x => B.mergedRanks(s.prev, g.n, x)))) why.push('merged');
+      const pa = new B.Analysis(s.prev, g.n, false);
+      const jw = B.DIRS.map(x => pa.hasValue(x) && pa.best !== null ? B.reviewReason(s.prev, g.n, x, pa.best) : null);
+      if (!same(e.why, jw)) why.push('why ' + JSON.stringify(e.why) + ' vs ' + JSON.stringify(jw));
+    }
     checked++;
     if (why.length) bad.push({ n: g.n, step: k, why });
   });
@@ -135,6 +157,7 @@ console.log(JSON.stringify({ checked, bad: bad.slice(0, 8), nbad: bad.length }))
         sys.exit(1)
     res = json.loads(r.stdout)
     print("positions compared: %d   mismatches: %d" % (res["checked"], res["nbad"]))
+    print("tips compared: " + ", ".join("%s %d" % (k[4:], v) for k, v in sorted(said.items())))
     for b in res["bad"]:
         print("  ", b)
     sys.exit(1 if res["nbad"] else 0)

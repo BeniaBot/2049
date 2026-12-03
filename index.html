@@ -292,10 +292,10 @@ he: {
   reserved_key:"המקש הזה שמור למשחק – בחר מקש אחר",
   mode_names:["מצב 1 - רגיל","מצב 2 - שליטה ב-2/4","מצב 3 - מנקה","מצב 4 - ערכה מלאה"],
   actions:{smart_spawn:"האריח הבא – בדיוק מה שצריך", force_2:"האריח הבא יהיה 2",
-    force_4:"האריח הבא יהיה 4", spawn_corner:"אריח חדש בשוליים", clean_stuck:"נקה אריח תקוע", undo:"בטל מהלך"},
+    force_4:"האריח הבא יהיה 4", spawn_corner:"אריח חדש רחוק מהגדול", clean_stuck:"נקה אריח תקוע", undo:"בטל מהלך"},
   action_detail:{smart_spawn:"החזק במהלך – המשחק בוחר איזה אריח ואיפה, לטובתך",
     force_2:"החזק במהלך – האריח שיופיע יהיה 2 ולא 4", force_4:"החזק במהלך – האריח שיופיע יהיה 4",
-    spawn_corner:"החזק במהלך – האריח החדש יופיע בשוליים ולא במרכז",
+    spawn_corner:"החזק במהלך – האריח החדש יופיע רחוק מהאריח הגדול, לא על השרשרת",
     clean_stuck:"לחיצה – במהלך הבא נעלם האריח שהכי מפריע (נראה כמו מיזוג)",
     undo:"לחיצה – מחזיר את הלוח לפני המהלך האחרון"},
   zone_tl:"פינה שמאלית עליונה", zone_tr:"פינה ימנית עליונה", zone_bl:"פינה שמאלית תחתונה",
@@ -323,8 +323,27 @@ he: {
   tip_open_row:"שמור את השורה של הפינה מלאה – כך הגדול לא זז ממנה", tip_open_small:"אחד קטנים מוקדם – לוח מלא בקטנים נתקע מהר",
   tip_hint_order:"שמור את הגדולים צמודים ובסדר יורד – כך קל לאחד אותם",
   tip_corner_made:"ה-{value} נוצר מחוץ לפינה – כדאי לאחד לכיוון הפינה",
-  tip_good_escape:"יפה! יצאת מהמצב הקשה", tip_good_freed:"יפה מאוד! שחררת את האריח התקוע",
-  tip_good_corner:"יופי, ה-{value} בפינה", tip_good_record:"מצוין! הגעת ל-{value}",
+  // the wordings of 2049.py (a list: said in turn - tipPhrase)
+  tip_corner_back:"ה-{value} יצא מהפינה – אפשר עוד להחזיר אותו",
+  tip_corner_forced:"לא הייתה ברירה – עכשיו החזר את ה-{value} לפינה",
+  tip_two_join:"שני ה-{value} יכולים להתאחד עכשיו – זה הרגע",
+  tip_two_apart:"שני ה-{value} רחוקים זה מזה – בנה להם דרך להיפגש",
+  tip_review_merge:["במהלך הקודם, {dir} היה מאחד את שני ה-{value}","שני ה-{value} חיכו לאיחוד – {dir} היה עושה את זה","לפני כל מהלך חפש איחוד גדול: {dir} היה מחבר את ה-{value}"],
+  tip_review_row:["במהלך הקודם, {dir} היה שומר על השורה של ה-{big} מלאה","השורה של ה-{big} נפתחה – {dir} היה משאיר אותה סגורה","{dir} היה משאיר את ה-{big} מוגן בשורה שלו"],
+  tip_review_space:["במהלך הקודם, {dir} היה משאיר יותר משבצות פנויות","עם {dir} הלוח היה נשאר פתוח יותר","משבצת פנויה שווה זהב – {dir} היה חוסך כמה"],
+  tip_review_move:["במהלך הקודם, {dir} היה עדיף","שווה לעצור רגע: {dir} היה המהלך החזק","{dir} היה משאיר את הלוח במצב טוב יותר"],
+  tip_good_precise:["בדיוק המהלך הנכון","זה היה המהלך היחיד שעבד – ומצאת אותו","מהלך של מקצוען"],
+  tip_good_streak:["{moves} מהלכים וה-{value} עדיין בפינה – משמעת!","{moves} מהלכים בפינה – ה-{value} כבר מקבל שם דואר","ה-{value} שומר על הפינה כבר {moves} מהלכים. יציב!"],
+  tip_good_best:["שיא ניקוד חדש! מכאן כל נקודה היא בונוס","עברת את השיא שלך – הוא כבר מאחוריך","שיא חדש! עכשיו רק להמשיך באותו קצב"],
+  tip_good_escape:["יפה! יצאת מהמצב הקשה","חילוץ מוצלח – הלוח נושם שוב","היה צפוף, ויצאת. כל הכבוד"],
+  tip_good_freed:["יפה מאוד! שחררת את האריח התקוע","הפקק השתחרר – מהלך חכם","האריח התקוע כבר לא תקוע. יפה!"],
+  tip_good_corner:["יופי, ה-{value} בפינה","ה-{value} חזר הביתה","ה-{value} במקום – בדיוק ככה"],
+  tip_good_record:["מצוין! הגעת ל-{value}","{value} על הלוח – יפה!","הנה {value}. ממשיכים"],
+  record_first:{"256":"256 ראשון! מכאן זה כבר משחק רציני","512":"512 ראשון! האריחים מתחילים לכבד אותך","1024":"1024 ראשון! עוד אחד כזה, ויש 2048","2048":"2048 ראשון! עכשיו חסר רק 1 בשביל שם המשחק","4096":"4096 ראשון! ברוך הבא למועדון של מעטים","8192":"8192 ראשון! זה כבר לא מזל – זו שיטה","16384":"16384 ראשון! הלוח מתחיל להיראות קטן עליך","32768":"32768 ראשון! את המסך הזה כדאי לצלם","65536":"65536! נגמרו לנו המחמאות – בחר לך אחת"},
+  record_first_any:"{value} ראשון! למשחק כבר אין מילים",
+  record_tie:["{value} – בדיוק השיא שלך. עוד צעד לשטח חדש","השתווית לשיא שלך: {value}. מכאן רק למעלה","{value}, כמו בשיא. והפעם ממשיכים הלאה?"],
+  record_again:{"256":["256 – החימום מאחוריך","256 על הלוח. ה-{prev} שלך מחכה","שוב 256 – בסיס יציב"],"512":["512 – הכיוון נכון","512! הפינה עובדת בשבילך","עוד 512 בכיס, בדרך ל-{prev}"],"1024":["1024! עכשיו לבנות לו אח","1024 – כאן כדאי להאט","1024 על הלוח. מכאן זה מתחיל להיות מעניין"],"2048":["2048 שוב! אצלך זה כבר הרגל","2048 – בשבילך זו רק תחנה בדרך","עוד 2048 – בדרך ל-{prev} שלך"],"4096":["4096 שוב! מעטים מגיעים, אתה חוזר","4096 – אתה מסתובב כאן כמו בבית","4096. הקצב שלך מדבר בעד עצמו"],"8192":["8192 שוב – יציבות של מקצוען","8192! השיטה עובדת, אל תיגע בה","8192 – הלוח כבר מכיר אותך"],"16384":["16384 שוב! צריך להמציא לך רמה חדשה","16384 – שקט, מומחה בעבודה","16384. מישהו פה רציני מאוד"],"32768":["32768 שוב?! אתה כבר לא משחק – אתה מלמד","32768 – גם את זה כדאי לצלם"]},
+  record_again_any:["{value}! המשחק כבר לא יודע מה להגיד","{value} – בלי מילים"],
   places:{corner_tl:"בפינה השמאלית העליונה", corner_tr:"בפינה הימנית העליונה",
     corner_bl:"בפינה השמאלית התחתונה", corner_br:"בפינה הימנית התחתונה", edge_top:"בשורה העליונה",
     edge_bottom:"בשורה התחתונה", edge_left:"בעמודה השמאלית", edge_right:"בעמודה הימנית", middle:"באמצע הלוח"},
@@ -360,10 +379,10 @@ en: {
   reserved_key:"That key is reserved for gameplay - pick another",
   mode_names:["Mode 1 - Classic","Mode 2 - 2/4 Control","Mode 3 - Cleaner","Mode 4 - Full Kit"],
   actions:{smart_spawn:"Next tile: exactly what you need", force_2:"Next tile will be 2",
-    force_4:"Next tile will be 4", spawn_corner:"New tile at the edge", clean_stuck:"Clear a stuck tile", undo:"Undo a move"},
+    force_4:"Next tile will be 4", spawn_corner:"New tile far from the biggest", clean_stuck:"Clear a stuck tile", undo:"Undo a move"},
   action_detail:{smart_spawn:"Hold during a move - the game picks the tile and the spot, in your favor",
     force_2:"Hold during a move - the new tile is a 2, not a 4", force_4:"Hold during a move - the new tile is a 4",
-    spawn_corner:"Hold during a move - the new tile appears at the edge, not the middle",
+    spawn_corner:"Hold during a move - the new tile lands far from your biggest, off its chain",
     clean_stuck:"Tap - on your next move the tile that hurts most vanishes (looks like a merge)",
     undo:"Tap - restores the board to before your last move"},
   zone_tl:"Top-left corner", zone_tr:"Top-right corner", zone_bl:"Bottom-left corner",
@@ -391,8 +410,27 @@ en: {
   tip_open_row:"Keep your corner's row full - then the biggest tile cannot slide out", tip_open_small:"Merge small tiles early - a board full of small ones jams fast",
   tip_hint_order:"Keep big tiles side by side, in descending order - they merge easily",
   tip_corner_made:"Your {value} was made outside the corner - merge toward the corner",
-  tip_good_escape:"Nice - you got out of that tight spot", tip_good_freed:"Great - you freed the stuck tile",
-  tip_good_corner:"Good - your {value} is in the corner", tip_good_record:"Excellent - you reached {value}!",
+  // the wordings of 2049.py (a list: said in turn - tipPhrase)
+  tip_corner_back:"Your {value} left its corner - you can still bring it back",
+  tip_corner_forced:"No choice there - now bring your {value} back to a corner",
+  tip_two_join:"Your two {value}s can merge right now - this is the moment",
+  tip_two_apart:"Your two {value}s are far apart - build them a way to meet",
+  tip_review_merge:["Last move, {dir} would have merged your two {value}s","Your two {value}s were waiting - {dir} would have joined them","Look for a big merge first: {dir} would have joined the {value}s"],
+  tip_review_row:["Last move, {dir} would have kept your {big}'s row full","Your {big}'s row opened up - {dir} would have kept it shut","{dir} would have kept your {big} safe in its row"],
+  tip_review_space:["Last move, {dir} would have left more free cells","With {dir} the board would have stayed more open","A free cell is gold - {dir} would have saved a few"],
+  tip_review_move:["Last move, {dir} was better","Worth a pause: {dir} was the strong move","{dir} would have left the board in better shape"],
+  tip_good_precise:["Exactly the right move","That was the only move that worked - and you found it","A pro's move"],
+  tip_good_streak:["{moves} moves and your {value} still holds its corner - discipline!","{moves} moves in the corner - your {value} gets its mail there now","Your {value} has kept its corner for {moves} moves. Steady!"],
+  tip_good_best:["New best score! Every point from here is a bonus","You passed your best - it is behind you now","New best! Now just keep the pace"],
+  tip_good_escape:["Nice - you got out of that tight spot","Rescue complete - the board can breathe again","That was tight, and you got out. Well done"],
+  tip_good_freed:["Great - you freed the stuck tile","The jam is cleared - smart move","The stuck tile is not stuck anymore. Nice!"],
+  tip_good_corner:["Good - your {value} is in the corner","Your {value} is back home","Your {value} is in place - just like that"],
+  tip_good_record:["Excellent - you reached {value}!","{value} on the board - nice!","There's {value}. Keep going"],
+  record_first:{"256":"Your first 256! Now it's a real game","512":"Your first 512! The tiles are starting to respect you","1024":"Your first 1024! One more like it and there's 2048","2048":"Your first 2048! Only 1 short of this game's name","4096":"Your first 4096! Welcome to a very small club","8192":"Your first 8192! That's not luck anymore - that's a method","16384":"Your first 16384! The board is starting to look small on you","32768":"Your first 32768! Take a screenshot of this one","65536":"65536! We're out of compliments - pick one yourself"},
+  record_first_any:"Your first {value}! The game is lost for words",
+  record_tie:["{value} - exactly your best. One more step to new ground","You matched your best: {value}. Only up from here","{value}, just like your best. Going further this time?"],
+  record_again:{"256":["256 - warm-up done","256 on the board. Your {prev} is waiting","256 again - a solid base"],"512":["512 - right on course","512! The corner is working for you","Another 512, on the way to your {prev}"],"1024":["1024! Now build it a twin","1024 - time to slow down","1024 on the board. Now it gets interesting"],"2048":["2048 again! For you it's a habit","2048 - just a stop on your way","Another 2048 - on the way to your {prev}"],"4096":["4096 again! Few get here - you come back","4096 - you walk around here like it's home","4096. Your pace speaks for itself"],"8192":["8192 again - a pro's consistency","8192! The method works - don't touch it","8192 - the board knows you by now"],"16384":["16384 again! We need a new level for you","16384 - quiet, expert at work","16384. Someone here is very serious"],"32768":["32768 again?! You're not playing anymore - you're teaching","32768 - take a screenshot of this one too"]},
+  record_again_any:["{value}! The game doesn't know what to say","{value} - no words"],
   places:{corner_tl:"in the top-left corner", corner_tr:"in the top-right corner",
     corner_bl:"in the bottom-left corner", corner_br:"in the bottom-right corner", edge_top:"in the top row",
     edge_bottom:"in the bottom row", edge_left:"in the left column", edge_right:"in the right column", middle:"in the middle"},
@@ -428,12 +466,27 @@ const LIVE_DEFAULT_KEYS = {live_4096:"4", live_8192:"8", live_16384:"1"};   // t
 const ACTIONS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo", ...LIVE_ACTIONS];
 const HOLD = new Set(["smart_spawn","force_2","force_4","spawn_corner"]);
 const DIFFICULTY_EVIL_P = {normal:0.0, hard:0.30, evil:0.75};   // = 2049.py
+// = tip_phrase in 2049.py: a list holds several wordings, said in turn (params n,
+// a random start per visit); a new biggest tile by the player's own best (prev)
+function tipPhrase(S, key, p, seed){
+  const n = (p.n || 0) + (seed || 0);
+  const one = t => Array.isArray(t) ? (t.length ? t[n % t.length] : "") : (t || "");
+  if(key === "tip_good_record" && p.prev !== undefined){
+    const v = p.value || 0, prev = p.prev; let t;
+    if(v > prev) t = (S.record_first || {})[v] || S.record_first_any;
+    else if(v === prev) t = S.record_tie;
+    else t = (S.record_again || {})[v] || S.record_again_any;
+    if(t) return one(t);
+  }
+  return one(S[key]);
+}
 
 // ---- persistence ----
 const CFG_KEY = "cfg2049", GAME_KEY = "game2049", JS_CONFIG_VERSION = 4;
 function defaultCfg(){
   return {config_version:4, grid_size:4, language:"he", active_profile:0,
     highscores:{4:0,5:0,6:0},      // a best for each board size = 2049.py
+    best_tiles:{4:0,5:0,6:0},      // the biggest tile made on each size (same rule) = 2049.py
     puzzles_solved:[], puzzle_at:0,
     sound:true,
     infinite:true, show_tips:true, resume_game:true, persist_cheats:false, count_cheats_in_best:false, difficulty:"normal",
@@ -471,6 +524,16 @@ function bestsFromOne(s){          // = _bests_from_one in 2049.py: the one old 
   if(isScore(s.highscore)) b[[4,5,6].includes(s.grid_size) ? s.grid_size : 4] = s.highscore;
   return b;
 }
+const isTile = v => isScore(v) && (v === 0 || (v >= 2 && (v & (v - 1)) === 0));
+function tilesFromScores(hs){      // = _tiles_from_scores in 2049.py: a guess from above
+  const out = {};
+  for(const n of [4,5,6]){
+    const s = isScore(hs[n]) ? hs[n] : 0; let t = 0;
+    for(let r = 2; s > 0 && r <= 20 && (r - 2) * 2 ** r * 0.8 <= s; r++) t = 2 ** r;
+    out[n] = t;
+  }
+  return out;
+}
 function sanitize(c){
   const d = defaultCfg(), ok = (k, f) => { if(!f(c[k])) c[k] = d[k]; };
   ok("grid_size", v => [4,5,6].includes(v)); ok("language", v => v in STRINGS);
@@ -478,6 +541,8 @@ function sanitize(c){
   ["sound","infinite","show_tips","resume_game","persist_cheats","count_cheats_in_best"].forEach(k => ok(k, v => typeof v==="boolean"));
   const hs = c.highscores && typeof c.highscores==="object" ? c.highscores : {};
   c.highscores = {}; for(const n of [4,5,6]) c.highscores[n] = isScore(hs[n]) ? hs[n] : 0;
+  const bt = c.best_tiles && typeof c.best_tiles==="object" ? c.best_tiles : {};
+  c.best_tiles = {}; for(const n of [4,5,6]) c.best_tiles[n] = isTile(bt[n]) ? bt[n] : 0;
   if(!Array.isArray(c.profiles) || !c.profiles.length || !c.profiles.every(p => p && typeof p.map==="object" && p.map))
     c.profiles = d.profiles;
   for(const p of c.profiles) for(const a of Object.keys(p.map)){
@@ -497,6 +562,8 @@ function loadCfg(){
     const oldVer = s.config_version || 1;
     Object.assign(c, s);
     if(!s.highscores || typeof s.highscores!=="object") c.highscores = bestsFromOne(s);
+    if(!s.best_tiles || typeof s.best_tiles!=="object")
+      c.best_tiles = tilesFromScores(c.highscores && typeof c.highscores==="object" ? c.highscores : {});
     c.config_version = JS_CONFIG_VERSION;
     if(oldVer < 3){ c.profiles = defaultCfg().profiles; c.active_profile = 0; }
     else if(oldVer < 4 && Array.isArray(c.profiles) && c.profiles[3] && c.profiles[3].map && typeof c.profiles[3].map==="object"){
@@ -538,12 +605,12 @@ class Board{
   emptyCells(){ const o=[]; for(let r=0;r<this.size;r++) for(let c=0;c<this.size;c++) if(!this.grid[r][c]) o.push([r,c]); return o; }
   maxTile(){ let m=0; for(const row of this.grid) for(const v of row) if(v>m) m=v; return m; }
   ranks(){ return B.toRanks(this.grid).b; }
-  spawn(forceValue=null, preferEdge=false, evil=false, at=null){
+  spawn(forceValue=null, preferFar=false, evil=false, at=null){
     let cells=this.emptyCells(); if(!cells.length) return null;
     if(at && cells.some(([r,c])=>r===at[0]&&c===at[1])){
       const v=forceValue||2; this.grid[at[0]][at[1]]=v; return [at[0],at[1],v];
     }
-    if(preferEdge){ const n=this.size, e=cells.filter(([r,c])=>r===0||r===n-1||c===0||c===n-1); if(e.length) cells=e; }
+    if(preferFar){ const e=this.farCells(cells); if(e.length) cells=e; }
     const val=forceValue?forceValue:(Math.random()<0.1?4:2);
     const [r,c]=(evil&&cells.length>1)?this._evilCell(cells,val):cells[Math.floor(Math.random()*cells.length)];
     this.grid[r][c]=val; return [r,c,val];
@@ -553,17 +620,15 @@ class Board{
       if(c+1<n&&this.grid[r][c+1]===v) k++; if(r+1<n&&this.grid[r+1][c]===v) k++; } return k; }
   maxInCorner(){ const n=this.size, m=this.maxTile();
     return [this.grid[0][0],this.grid[0][n-1],this.grid[n-1][0],this.grid[n-1][n-1]].includes(m); }
-  _evilCell(cells,val){            // the difficulty's adversary (unchanged, = 2049.py)
-    let best=null, bestCells=[];
-    for(const [r,c] of cells){
-      const b=this.clone(); b.grid[r][c]=val; let reply=null;
-      for(const d of ["left","right","up","down"]){ const b2=b.clone();
-        if(b2.move(d).changed){ const q=6*b2.emptyCells().length+2*b2.adjacentPairs()+(b2.maxInCorner()?2:0);
-          reply=reply===null?q:Math.max(reply,q); } }
-      if(reply===null) reply=-1e9;
-      if(best===null||reply<best){ best=reply; bestCells=[[r,c]]; } else if(reply===best) bestCells.push([r,c]);
-    }
-    return bestCells[Math.floor(Math.random()*bestCells.length)];
+  farCells(cells){                 // of these cells, the farthest from the biggest tile (= 2049.py)
+    const n=this.size, far=new Set(B.farCells(this.ranks(),n,cells.map(([r,c])=>r*n+c)));
+    return cells.filter(([r,c])=>far.has(r*n+c));
+  }
+  _evilCell(cells,val){            // the difficulty's adversary: brain.evil_cells, as 2049.py without the engine
+    const n=this.size, idx=cells.map(([r,c])=>r*n+c);
+    const worst=B.evilCells(this.ranks(),n,Math.round(Math.log2(val)),idx);
+    const i=worst.length?worst[Math.floor(Math.random()*worst.length)]:idx[Math.floor(Math.random()*idx.length)];
+    return [Math.floor(i/n),i%n];
   }
   _lineMoves(line){
     const ent=[]; line.forEach((v,i)=>{ if(v) ent.push([v,i]); });
@@ -604,6 +669,7 @@ class Game{
     this.state="game"; this.capturing=null; this.cheatDirty=false;
     this.heldKeys=new Set(); this.animating=false; this.audioCtx=null;
     this.coach=new B.Coach(); this.boardTag=0; this.coachTag=0; this.pending=new Map();
+    this.phraseSeed=Math.floor(Math.random()*65536); this.bestToBeat=0;   // where each wording round starts
     this.analysis=null; this.tip=null; this.tipSince=0; this.armedClean=null; this.tipTold=null;
     this.moveNo=0; this.history=[];
     // "always continue the saved game" (on unless the player turned it off)
@@ -648,10 +714,15 @@ class Game{
       keepGoing:this.keepGoing,cheat:this.cheatUsed,moves:this.moveNo});
   }
   best(){ return this.cfg.highscores[this.board.size] || 0; }      // of the board being played
+  bestTile(){ return (this.cfg.best_tiles||{})[this.board.size] || 0; }
+  countsForBest(){ return !(this.cheatUsed||this.activeCheatOn()) || !!this.cfg.count_cheats_in_best; }
   updateHighscore(){
-    const cheating=this.cheatUsed||this.activeCheatOn();
-    if(cheating && !this.cfg.count_cheats_in_best) return;
-    if(this.board.score>this.best()){ this.cfg.highscores[this.board.size]=this.board.score; saveCfg(this.cfg); }
+    if(!this.countsForBest()) return;
+    let dirty=false;
+    const top=this.board.maxTile();
+    if(top>this.bestTile()){ (this.cfg.best_tiles=this.cfg.best_tiles||{})[this.board.size]=top; dirty=true; }
+    if(this.board.score>this.best()){ this.cfg.highscores[this.board.size]=this.board.score; dirty=true; }
+    if(dirty) saveCfg(this.cfg);
   }
   heldParams(){
     let fv=null, pe=false, smart=false;
@@ -716,7 +787,7 @@ class Game{
   }
   smartChoice(fv,pe){
     const n=this.board.size; let cells=this.board.emptyCells();
-    if(pe){ const e=cells.filter(([r,c])=>r===0||r===n-1||c===0||c===n-1); if(e.length) cells=e; }
+    if(pe){ const e=this.board.farCells(cells); if(e.length) cells=e; }
     if(!cells.length) return [null,fv];
     const ranks=fv?[Math.round(Math.log2(fv))]:[1,2];
     const pick=B.bestSpawn(this.board.ranks(),n,ranks,cells.map(([r,c])=>r*n+c));
@@ -766,12 +837,23 @@ class Game{
     this.pending.clear();
     if(how===undefined) return;
     const a=B.Analysis.ofGrid(this.board.grid);
-    if(how==="new"||news) this.coach.newGame(a);
+    if(how==="new"||news){
+      // 'your first 2048' vs 'again' (= 2049.py): the best before this game
+      const bt=this.bestTile();
+      this.coach.bestEver=bt?Math.round(Math.log2(bt)):0;
+      const best=this.best();
+      this.bestToBeat=best>this.board.score?best:0;     // 'a new best score': once a game
+      this.coach.newGame(a);
+    }
     else if(burst.length && burst[0][0]===this.coachTag+1 && burst.every(([,h])=>Array.isArray(h))){
       // one move, or a burst: the tiles are followed through every move of it
       let moved=burst[0][1][2]; const dirs=[]; let cheated=false;
       burst.forEach(([,h],i)=>{ if(i) moved=B.composeMoves(moved,h[2]); dirs.push(h[1]); cheated=cheated||!!h[3]; });
-      this.coach.onMove(dirs[dirs.length-1],moved,a,cheated,burst.length,dirs);
+      const counts=this.countsForBest();
+      if(!counts) this.coach.bestEver=null;           // no 'first ever' in this game
+      const rs=!!(counts && this.bestToBeat && this.board.score>this.bestToBeat);
+      if(rs) this.bestToBeat=0;
+      this.coach.onMove(dirs[dirs.length-1],moved,a,cheated,burst.length,dirs,rs);
     }
     else this.coach.resync(a);           // an assist / undo in between
     this.coachTag=tag; this.analysis=a;
@@ -812,7 +894,9 @@ class Game{
     if(p.value!==undefined) f.value=String(p.value);
     if(p.big!==undefined) f.big=String(p.big);
     if(p.place) f.place=esc(this.L("places")[p.place]||"");
-    return esc(this.L(t.key)).replace(/\{(\w+)\}/g,(m,k)=>f[k]!==undefined?f[k]:m);
+    if(p.moves!==undefined) f.moves=String(p.moves);
+    if(p.prev!==undefined) f.prev=String(p.prev);
+    return esc(tipPhrase(STRINGS[this.cfg.language],t.key,p,this.phraseSeed)).replace(/\{(\w+)\}/g,(m,k)=>f[k]!==undefined?f[k]:m);
   }
 
   // ---------- tap assists: no toast ever, only the corner dot ----------
@@ -1210,10 +1294,11 @@ class Game{
     document.getElementById("back").onclick=()=>{ this.state="game"; this.render(); };
     document.getElementById("toPrefs").onclick=()=>this.enterPreferences();
     document.getElementById("rSettings").onclick=()=>this.showConfirm(L("reset_settings_q"),()=>{
-      const hs=this.cfg.highscores; this.cfg=defaultCfg(); this.cfg.highscores=hs; saveCfg(this.cfg); this.newGame(false); this.toast(this.L("done_reset")); this.render(); });
+      const hs=this.cfg.highscores, bt=this.cfg.best_tiles; this.cfg=defaultCfg(); this.cfg.highscores=hs;
+      if(bt) this.cfg.best_tiles=bt; saveCfg(this.cfg); this.newGame(false); this.toast(this.L("done_reset")); this.render(); });
     const bn=this.board.size;                // say WHICH best goes: this board's only
     document.getElementById("rScore").onclick=()=>this.showConfirm(L("reset_score_q").replace("{n}",bn+"×"+bn),()=>{
-      this.cfg.highscores[bn]=0; saveCfg(this.cfg); this.toast(this.L("done_reset")); this.render(); });
+      this.cfg.highscores[bn]=0; (this.cfg.best_tiles=this.cfg.best_tiles||{})[bn]=0; saveCfg(this.cfg); this.toast(this.L("done_reset")); this.render(); });
     this.app.querySelectorAll(".seg button").forEach(btn=>{ btn.onclick=()=>{ const r=rows[+btn.dataset.r]; r.cb(r.opts[+btn.dataset.o][0]); this.render(); }; });
   }
 

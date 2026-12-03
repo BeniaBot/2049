@@ -423,6 +423,57 @@
     return "middle";
   }
 
+  /* = Python _lines / merged_ranks / _corner_row_open / review_reason */
+  function linesOf(n, d) {
+    var out = [], k, j, line;
+    for (k = 0; k < n; k++) {
+      line = [];
+      if (d === LEFT) for (j = 0; j < n; j++) line.push(k * n + j);
+      else if (d === RIGHT) for (j = n - 1; j >= 0; j--) line.push(k * n + j);
+      else if (d === UP) for (j = 0; j < n; j++) line.push(j * n + k);
+      else for (j = n - 1; j >= 0; j--) line.push(j * n + k);
+      out.push(line);
+    }
+    return out;
+  }
+  function mergedRanks(b, n, d) {
+    var out = [], ls = linesOf(n, d);
+    for (var l = 0; l < ls.length; l++) {
+      var vals = [];
+      for (var j = 0; j < ls[l].length; j++) if (b[ls[l][j]]) vals.push(b[ls[l][j]]);
+      var i = 0;
+      while (i < vals.length) {
+        if (i + 1 < vals.length && vals[i] === vals[i + 1]) { out.push(vals[i]); i += 2; }
+        else i += 1;
+      }
+    }
+    return out;
+  }
+  function cornerRowOpen(b, nb, n) {
+    var mx = maxOf(b), cs = corners(n);
+    for (var q = 0; q < cs.length; q++) {
+      var ci = cs[q];
+      if (b[ci] !== mx || nb[ci] !== mx) continue;
+      var ls = edgeLines(ci, n);
+      for (var l = 0; l < ls.length; l++) {
+        var near = ls[l].slice(0, n - 1), full = true, still = true;
+        for (var j = 0; j < near.length; j++) { if (!b[near[j]]) full = false; if (!nb[near[j]]) still = false; }
+        if (full && !still) return true;
+      }
+    }
+    return false;
+  }
+  function reviewReason(b, n, d, good) {      // -> [why, rank]; see brain2049.py
+    var mx = maxOf(b), big = Math.max(5, mx - 2);
+    var gm = mergedRanks(b, n, good).filter(function (r) { return r >= big; });
+    var dm = mergedRanks(b, n, d).filter(function (r) { return r >= big; });
+    if (gm.length && !dm.length) return ["merge", Math.max.apply(null, gm)];
+    var gb = move(b, n, good)[0], db = move(b, n, d)[0];
+    if (cornerRowOpen(b, db, n) && !cornerRowOpen(b, gb, n)) return ["row", mx];
+    if (countZero(gb) - countZero(db) >= 2) return ["space", 0];
+    return ["move", 0];
+  }
+
   // ---- spawn choice (hidden assist) ----------------------------------------------------
   function bestSpawn(b, n, ranks, cells, shortlist) {
     if (!ranks) ranks = [1, 2];
@@ -458,6 +509,41 @@
       if (best === null || v > best[0]) best = [v, i, rr];
     }
     return [best[1], best[2]];
+  }
+  /* = Python evil_cells: the cells where a tile of `rank` hurts most (all ties) */
+  function evilCells(b, n, rank, cells) {
+    var i, a, t;
+    if (!cells) { cells = []; for (i = 0; i < b.length; i++) if (b[i] === 0) cells.push(i); }
+    var lst = b.slice(), worst = null, out = [];
+    for (a = 0; a < cells.length; a++) {
+      i = cells[a];
+      lst[i] = rank;
+      var nb = lst.slice(), reply = null;
+      for (t = 0; t < 4; t++) {
+        var mb = move(nb, n, DIRS[t])[0];
+        if (mb === nb) continue;
+        var h = heuristic(mb, n);
+        if (reply === null || h > reply) reply = h;
+      }
+      lst[i] = 0;
+      if (reply === null) reply = -1e18;          // no reply at all: the game ends
+      if (worst === null || reply < worst) { worst = reply; out = [i]; }
+      else if (reply === worst) out.push(i);
+    }
+    return out;
+  }
+  /* = Python far_cells: the empty cells farthest from the (first) biggest tile */
+  function farCells(b, n, cells) {
+    var i;
+    if (!cells) { cells = []; for (i = 0; i < b.length; i++) if (b[i] === 0) cells.push(i); }
+    if (!cells.length) return [];
+    var mi = 0;
+    for (i = 1; i < b.length; i++) if (b[i] > b[mi]) mi = i;
+    var r0 = Math.floor(mi / n), c0 = mi % n;
+    var dist = function (j) { return Math.abs(Math.floor(j / n) - r0) + Math.abs(j % n - c0); };
+    var far = -1;
+    for (i = 0; i < cells.length; i++) far = Math.max(far, dist(cells[i]));
+    return cells.filter(function (j) { return dist(j) === far; });
   }
 
   // ---- analysis ------------------------------------------------------------------------
@@ -550,10 +636,13 @@
   // ---- coach ------------------------------------------------------------------------
   var PRIO_OPEN = 0, PRIO_PRAISE = 1, PRIO_HINT = 2, PRIO_CORNER = 3,
       PRIO_STUCK = 4, PRIO_DANGER = 5;
+  var PRIO_MILESTONE = 4.5;     // a new tile, a best score, a corner streak: see brain2049.py
   var COOLDOWN = {
     stuck: 8, tip_corner_lost: 6, tip_corner_made: 6, tip_corner_goal: 20,
     tip_good_escape: 10, tip_good_freed: 6, tip_good_corner: 20,
-    tip_good_record: 0, tip_danger: 0, tip_hint_order: 20, tip_hint_dirs: 20
+    tip_good_record: 0, tip_danger: 0, tip_hint_order: 20, tip_hint_dirs: 20,
+    review: 10, tip_good_precise: 30, tip_two_join: 6, tip_two_apart: 20,
+    tip_corner_forced: 6, tip_corner_back: 6, tip_good_streak: 0, tip_good_best: 0
   };
   var SCATTER_MOVES = 3, DIRS_WINDOW = 12, DIRS_EACH = 2, GOAL_RANK = 5, OPEN_KEEP = 0.7;   // see brain2049.py
   /* = Python OPEN_TIPS (a curriculum), PREREQ, TWIN */
@@ -594,8 +683,19 @@
   }
   var EARLY_MOVES = 60, EARLY_EVERY = 8, LATE_EVERY = 16;   // see brain2049.py
   var HINT_MAX = 2;   // see brain2049.py
-  var GAP = 3, URGENT = ["tip_danger", "tip_trap", "tip_good_record"];   // pacing: see brain2049.py
-  var RECORD_RANK = 8, OFF_CORNER_MOVES = 4;
+  var GAP = 3, URGENT = ["tip_danger", "tip_trap", "tip_good_record",
+                         "tip_good_streak", "tip_good_best"];   // pacing: see brain2049.py
+  var RECORD_RANK = 8, OFF_CORNER_MOVES = 2, CORNER_QUIET = 4;   // see brain2049.py
+  /* the move just played, looked at again; two top tiles; a corner streak
+     (all measured - see brain2049.py) */
+  var REVIEW_T = 1.5, REVIEW_MAX = 6, PRECISE_T = 2.0, PRECISE_MAX = 3;
+  var REVIEW_KEYS = ["tip_review_merge", "tip_review_row", "tip_review_space", "tip_review_move"];
+  var TWO_RANK = 7, TWO_APART_MOVES = 4, JOIN_REGRET = 0.3, STREAK_EVERY = 100;
+  var VARIED = ["tip_good_record", "tip_good_escape", "tip_good_freed", "tip_good_corner",
+                "tip_good_precise", "tip_good_streak", "tip_good_best"].concat(REVIEW_KEYS);
+  var CORNER_KEYS = ["tip_corner_lost", "tip_corner_made", "tip_corner_goal", "tip_corner_back",
+                     "tip_corner_forced"];
+  function isReviewKey(k) { return REVIEW_KEYS.indexOf(k) >= 0; }
   var LOST_MARGIN = 0.25, GOAL_REGRET = 0.15;   // measured - see brain2049.py
   var STUCK_KEYS = ["tip_stuck_block", "tip_stuck_chain", "tip_stuck_corner"];
   function isStuckKey(k) { return STUCK_KEYS.indexOf(k) >= 0; }
@@ -613,6 +713,8 @@
   function Coach() {
     this.opened = false; this.habit = null; this.games = 0; this.genI = 0;
     this.taught = new Set();      // general tips said this session (PREREQ)
+    this.said = {};               // key -> times said this session (VARIED wordings)
+    this.bestEver = null;         // = Python best_ever: set by the game before a game starts
     this.reset();
   }
   Coach.prototype.reset = function () {
@@ -621,6 +723,7 @@
     this.danger = false; this.cornerTold = null; this.offCorner = 0; this.current = null;
     this.scattered = 0; this.recentDirs = []; this.cornerMoves = 0; this.countedMoves = 0;
     this.offSeen = null; this.openShown = new Set();
+    this.streak = 0; this.two = 0;
   };
   Coach.prototype.newGame = function (a) {
     if (this.countedMoves >= 20) this.habit = this.cornerMoves / this.countedMoves;
@@ -654,8 +757,11 @@
   Coach.prototype.dismiss = function () { this.current = null; };
   Coach.prototype.ready = function (key) {
     if (isStuckKey(key)) key = "stuck";
+    else if (isReviewKey(key)) key = "review";
     var last = this.last[key];
     if ((key === "tip_hint_order" || key === "tip_hint_dirs") && (this.times[key] || 0) >= HINT_MAX) return false;
+    if (key === "review" && (this.times[key] || 0) >= REVIEW_MAX) return false;
+    if (key === "tip_good_precise" && (this.times[key] || 0) >= PRECISE_MAX) return false;
     var cd = (COOLDOWN[key] === undefined ? 5 : COOLDOWN[key]) <<
              Math.min(1, Math.max(0, (this.times[key] || 0) - 1));
     if (last !== undefined && this.moveNo - last < cd) return false;
@@ -669,7 +775,10 @@
     if (isStuckKey(k)) return tip.track !== null && a.problems.has(tip.track);
     if (k === "tip_hint_order") return bigTilesScattered(a.b, a.n);
     if (k === "tip_corner_lost" || k === "tip_corner_made") return !a.corner;   // back in it: done
-    if (k === "tip_corner_goal") return !a.corner && waysBack(a).length > 0;
+    if (k === "tip_corner_goal" || k === "tip_corner_back" || k === "tip_corner_forced")
+      return !a.corner && waysBack(a).length > 0;
+    if (k === "tip_two_join") return joins(a).length > 0;
+    if (k === "tip_two_apart") return twoApart(a);
     return true;          // general tips and praise: about what happened
   };
   /* = Python Coach._next_general */
@@ -720,8 +829,11 @@
       a.problems.forEach(function (c) { if (a.b[c] === rank) found = true; });
       return found;
     }
-    if (k === "tip_corner_goal") return !a.corner && waysBack(a).length > 0;
-    return true;          // general tips, praise, 'it left the corner': about what happened
+    if (k === "tip_corner_goal" || k === "tip_corner_back" || k === "tip_corner_forced")
+      return !a.corner && waysBack(a).length > 0;      // "...NOW"
+    if (k === "tip_two_join") return joins(a).length > 0;
+    if (k === "tip_two_apart") return twoApart(a);
+    return true;          // general tips, praise, a second look, 'it left the corner': what happened
   };
   function countOf(b, v) { var c = 0; for (var i = 0; i < b.length; i++) if (b[i] === v) c++; return c; }
   function waysBack(a) {     // = Python Coach._ways_back
@@ -730,10 +842,28 @@
       return a.bringsMaxToCorner(x) && a.deadly.indexOf(x) < 0 && a.regret(x) <= GOAL_REGRET;
     });
   }
+  function topPair(a) {      // = Python Coach._top_pair
+    if (a.maxRank < TWO_RANK || countOf(a.b, a.maxRank) !== 2) return null;
+    var out = [];
+    for (var i = 0; i < a.b.length; i++) if (a.b[i] === a.maxRank) out.push(i);
+    return out;
+  }
+  function joins(a) {        // = Python Coach._joins
+    if (topPair(a) === null) return [];
+    return a.legal.filter(function (x) {
+      return mergedRanks(a.b, a.n, x).indexOf(a.maxRank) >= 0 &&
+             a.deadly.indexOf(x) < 0 && a.regret(x) <= JOIN_REGRET;
+    });
+  }
+  function twoApart(a) {     // = Python Coach._two_apart
+    return topPair(a) !== null && !a.legal.some(function (x) {
+      return mergedRanks(a.b, a.n, x).indexOf(a.maxRank) >= 0;
+    });
+  }
   /* moved: Map from_cell -> [to_cell, merged] */
   /* a burst of moves arrives as one call: steps, dirs, and moved composed
      through all of them (composeMoves) - see brain2049.py */
-  Coach.prototype.onMove = function (d, moved, a, cheated, steps, dirs) {
+  Coach.prototype.onMove = function (d, moved, a, cheated, steps, dirs, recordScore) {
     if (steps === undefined || steps === null) steps = 1;
     this.moveNo += steps;
     var p = this.prev, m = this.moveNo, cands = [], self = this;
@@ -804,16 +934,24 @@
       // blamed only when avoidable AND it mattered (see brain2049.py)
       // made by this very move (a merge): built outside the corner, not "left"
       var ckey = a.maxRank > p.maxRank ? "tip_corner_made" : "tip_corner_lost";
+      var oneTop = countOf(p.b, p.maxRank) === 1;
       var keep = p.legal.filter(function (x) { return x !== d && p.keepsCorner(x); });
-      if (ckey === "tip_corner_lost" && countOf(p.b, p.maxRank) !== 1) keep = [];   // see brain2049.py
-      if (keep.length && this.ready(ckey)) {
-        var kv = p.values[keep[0]];
-        for (var i = 1; i < keep.length; i++) if (p.values[keep[i]] > kv) kv = p.values[keep[i]];
-        if ((kv - p.values[d]) / p.unit >= LOST_MARGIN)
+      if (ckey === "tip_corner_lost" && !oneTop) keep = [];   // see brain2049.py
+      var back = waysBack(a).length > 0, kv = null;
+      for (var i = 0; i < keep.length; i++) if (kv === null || p.values[keep[i]] > kv) kv = p.values[keep[i]];
+      if (keep.length && (kv - p.values[d]) / p.unit >= LOST_MARGIN) {
+        if (ckey === "tip_corner_lost" && back) ckey = "tip_corner_back";   // ...and one move brings it back now
+        if (this.ready(ckey))
           cands.push(new Tip(ckey, PRIO_CORNER, m, { value: Math.pow(2, a.maxRank) }, { maxMoves: 6 }));
+      } else if (ckey === "tip_corner_lost" && oneTop && back && !cheated &&
+                 !p.legal.some(function (x) { return p.keepsCorner(x); }) &&
+                 this.ready("tip_corner_forced")) {
+        // no move could keep it (forced out): no blame - just the way back
+        cands.push(new Tip("tip_corner_forced", PRIO_CORNER, m, { value: Math.pow(2, a.maxRank) },
+                           { maxMoves: 2, kind: "info" }));
       }
     } else if (!a.corner && a.maxRank >= GOAL_RANK && this.offCorner >= OFF_CORNER_MOVES &&
-               (this.cornerTold === null || m - this.cornerTold > 8) &&
+               (this.cornerTold === null || m - this.cornerTold > CORNER_QUIET) &&
                this.ready("tip_corner_goal")) {
       // out of a corner for a while, and one move brings it back at a fair price
       if (waysBack(a).length)
@@ -821,6 +959,36 @@
     } else if (p && !p.corner && a.corner && this.cornerTold !== null &&
                m - this.cornerTold <= 6 && !cheated && this.ready("tip_good_corner")) {
       cands.push(new Tip("tip_good_corner", PRIO_PRAISE, m, { value: Math.pow(2, a.maxRank) }, { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
+    }
+    var cornerSpoke = cands.some(function (t) { return CORNER_KEYS.indexOf(t.key) >= 0; });
+
+    // the move just played, looked at again (see brain2049.py)
+    var looked = p && steps === 1 && p.hasValue(d) && !cheated && p.maxRank >= 6 &&
+                 p.legal.length >= 2 && !p.deadly.length && p.survival >= DANGER_ENTER && !cornerSpoke;
+    if (looked && p.best !== d && p.regret(d) >= REVIEW_T && this.ready("review")) {
+      var why = reviewReason(p.b, p.n, d, p.best), rp = { dir: p.best };
+      if (why[0] === "merge") rp.value = Math.pow(2, why[1]);
+      else if (why[0] === "row") rp.big = Math.pow(2, why[1]);
+      cands.push(new Tip("tip_review_" + why[0], PRIO_HINT, m, rp, { maxMoves: 3, kind: "info", maxSecs: 6.0 }));
+    } else if (looked && d === p.best && p.legal.length >= 3 && this.ready("tip_good_precise")) {
+      var second = null;
+      for (var pi = 0; pi < p.legal.length; pi++) {
+        var px = p.legal[pi];
+        if (px !== d && (second === null || p.values[px] > second)) second = p.values[px];
+      }
+      if ((p.values[d] - second) / p.unit >= PRECISE_T)
+        cands.push(new Tip("tip_good_precise", PRIO_PRAISE, m, {}, { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
+    }
+
+    // two equal top tiles: joining them is the job now
+    this.two = topPair(a) !== null ? this.two + steps : 0;
+    if (this.two >= 2 && !this.danger && !a.deadly.length && this.ready("tip_two_join") && joins(a).length) {
+      cands.push(new Tip("tip_two_join", PRIO_HINT, m, { value: Math.pow(2, a.maxRank) },
+                         { maxMoves: 2, kind: "info", maxSecs: 6.0 }));
+    } else if (this.two >= TWO_APART_MOVES && !this.danger && !a.deadly.length &&
+               this.ready("tip_two_apart") && twoApart(a)) {
+      cands.push(new Tip("tip_two_apart", PRIO_HINT, m, { value: Math.pow(2, a.maxRank) },
+                         { maxMoves: 4, kind: "info", maxSecs: 6.0 }));
     }
 
     // a general tip, when the board shows exactly what it is about
@@ -851,8 +1019,28 @@
     if (freed !== null && (freed[1] === "block" || freed[1] === "chain") && a.corner &&
         !a.deadly.length && this.ready("tip_good_freed"))
       cands.push(new Tip("tip_good_freed", PRIO_PRAISE, m, {}, { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
-    if (p && a.maxRank > p.maxRank && a.maxRank >= RECORD_RANK && !cheated)
-      cands.push(new Tip("tip_good_record", PRIO_PRAISE, m, { value: Math.pow(2, a.maxRank) }, { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
+    if (p && a.maxRank > p.maxRank && !cheated) {
+      // prev: the player's best tile before this one (see brain2049.py)
+      var prev = this.bestEver;
+      if (prev !== null && a.maxRank > prev) this.bestEver = a.maxRank;
+      if (a.maxRank >= RECORD_RANK) {
+        var recp = { value: Math.pow(2, a.maxRank) };
+        if (prev !== null) recp.prev = prev > 0 ? Math.pow(2, prev) : 0;
+        cands.push(new Tip("tip_good_record", PRIO_MILESTONE, m, recp, { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
+      }
+    }
+    if (a.corner && a.maxRank >= 6) {
+      var before = this.streak;
+      this.streak += steps;
+      if (!cheated && Math.floor(this.streak / STREAK_EVERY) > Math.floor(before / STREAK_EVERY) &&
+          this.ready("tip_good_streak"))
+        cands.push(new Tip("tip_good_streak", PRIO_MILESTONE, m,
+                           { moves: Math.floor(this.streak / STREAK_EVERY) * STREAK_EVERY,
+                             value: Math.pow(2, a.maxRank) },
+                           { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
+    } else this.streak = 0;
+    if (recordScore && !cheated && this.ready("tip_good_best"))
+      cands.push(new Tip("tip_good_best", PRIO_MILESTONE, m, {}, { maxMoves: 2, kind: "praise", maxSecs: 3.5 }));
 
     // choose
     var cur = this.current;
@@ -865,14 +1053,18 @@
       if (cur === null || top.prio >= cur.prio) {
         if (!(cur !== null && cur.key === top.key && sameParams(cur.params, top.params))) {
           cur = top;
-          var lk = isStuckKey(top.key) ? "stuck" : top.key;
+          var lk = isStuckKey(top.key) ? "stuck" : isReviewKey(top.key) ? "review" : top.key;
+          if (VARIED.indexOf(top.key) >= 0) {      // which of its wordings: the next one
+            var sk = top.key === "tip_good_record" ? top.key + ":" + top.params.value : top.key;
+            top.params.n = this.said[sk] || 0;
+            this.said[sk] = top.params.n + 1;
+          }
           this.last[lk] = m;
           if (OPEN_TIPS.indexOf(top.key) >= 0) this.last.tip_early = m;   // said: once it is shown
           this.times[lk] = (this.times[lk] || 0) + 1;
           if (URGENT.indexOf(lk) < 0 && OPEN_TIPS.indexOf(top.key) < 0) this.lastAny = m;   // see brain2049.py
           if (isStuckKey(top.key)) this.track.get(top.track).told = true;
-          if (top.key === "tip_corner_lost" || top.key === "tip_corner_made" ||
-              top.key === "tip_corner_goal") this.cornerTold = m;
+          if (CORNER_KEYS.indexOf(top.key) >= 0) this.cornerTold = m;
         }
       }
     }
@@ -889,6 +1081,7 @@
     survival: survival, moveSurvival: moveSurvival, harmUnit: harmUnit,
     tileHarms: tileHarms, chainBreaker: chainBreaker, placeOf: placeOf, composeMoves: composeMoves,
     maxInCorner: maxInCorner, bestSpawn: bestSpawn, stuckKind: stuckKind,
+    evilCells: evilCells, farCells: farCells, mergedRanks: mergedRanks, reviewReason: reviewReason,
     Analysis: Analysis, Coach: Coach, Tip: Tip,
     DANGER_ENTER: DANGER_ENTER, DANGER_EXIT: DANGER_EXIT, CHEAT_T: CHEAT_T
   };
