@@ -732,6 +732,59 @@ class TestCoach(unittest.TestCase):
         self.assertEqual(tip.key, "tip_good_best")
         self.assertEqual(tip.kind, "praise")
 
+    def test_a_milestone_a_warning_pushed_aside_is_said_on_a_calm_board(self):
+        # found at a human tempo: 'a new best score' on screen 0.3 s, then a
+        # trap warning - and the praise was never said
+        trap = [[2, 8, 2, 8], [16, 32, 16, 4], [8, 64, 128, 2], [16, 32, 0, 4]]
+        calm = [[0, 0, 0, 0], [0, 0, 0, 2], [0, 2, 4, 8], [2, 8, 32, 128]]
+
+        def step(c, rows, rs=False):
+            return c.on_move(B.LEFT, ident(rows), ana(rows), record_score=rs)
+        # the same move: the warning first, the praise owed
+        c = self.fresh(calm)
+        self.assertIn(step(c, trap, True).key, B.URGENT_BOARD)
+        self.assertEqual(step(c, calm).key, "tip_good_best")
+        # on screen one move, then a warning took it down: said again - once
+        c = self.fresh(calm)
+        self.assertEqual(step(c, calm, True).key, "tip_good_best")
+        self.assertIn(step(c, trap).key, B.URGENT_BOARD)
+        self.assertEqual(step(c, calm).key, "tip_good_best")
+        self.assertIn(step(c, trap).key, B.URGENT_BOARD)
+        tip = step(c, calm)
+        self.assertTrue(tip is None or tip.key != "tip_good_best")
+        # too late: the board stayed dangerous past OWED_MOVES
+        c = self.fresh(calm)
+        step(c, trap, True)
+        for _ in range(B.OWED_MOVES):
+            step(c, trap)
+        tip = step(c, calm)
+        self.assertTrue(tip is None or tip.key != "tip_good_best")
+        # an undo / assist in between: nothing owed from before it
+        c = self.fresh(calm)
+        step(c, trap, True)
+        c.resync(ana(trap))
+        tip = step(c, calm)
+        self.assertTrue(tip is None or tip.key != "tip_good_best")
+        # and the JS port says the same
+        js = ("const B=require(%r);const q=B.Analysis.ofGrid(%s,true),t=B.Analysis.ofGrid(%s,true),out=[];"
+              "for(const seq of [[[t,true],[q,false]],[[q,true],[t,false],[q,false],[t,false],[q,false]]]){"
+              "const c=new B.Coach();c.newGame(q);"
+              "for(const [a,rs] of seq){const tip=c.onMove(B.LEFT,new Map(),a,false,1,null,rs);"
+              "out.push(tip?tip.key:null);}}"
+              "console.log(JSON.stringify(out))"
+              % (os.path.join(_HERE, "brain2049.js").replace("\\", "/"),
+                 json.dumps(calm), json.dumps(trap)))
+        try:
+            out = subprocess.run(["node", "-e", js], capture_output=True, text=True,
+                                 timeout=60).stdout.strip()
+        except FileNotFoundError:
+            self.skipTest("node not installed")
+        keys = json.loads(out)
+        warn = [k in B.URGENT_BOARD for k in keys]
+        self.assertEqual(warn, [True, False, False, True, False, True, False])
+        self.assertEqual([keys[1], keys[2], keys[4]], ["tip_good_best"] * 3)
+        self.assertNotEqual(keys[6], "tip_good_best")
+
     def test_evil_and_far_cells(self):
         b = B.to_ranks([[4, 0, 0, 8], [16, 0, 32, 64], [128, 256, 0, 2], [2, 4, 8, 16]])[0]
         self.assertEqual(B.far_cells(b, 4), [2])          # (0,2): farthest from the 256

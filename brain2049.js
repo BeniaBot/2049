@@ -695,6 +695,8 @@
                 "tip_good_precise", "tip_good_streak", "tip_good_best"].concat(REVIEW_KEYS);
   var CORNER_KEYS = ["tip_corner_lost", "tip_corner_made", "tip_corner_goal", "tip_corner_back",
                      "tip_corner_forced"];
+  var MILESTONES = ["tip_good_record", "tip_good_streak", "tip_good_best"];
+  var OWED_MOVES = 6;           // a milestone a warning pushed aside: see brain2049.py
   function isReviewKey(k) { return REVIEW_KEYS.indexOf(k) >= 0; }
   var LOST_MARGIN = 0.25, GOAL_REGRET = 0.15;   // measured - see brain2049.py
   var STUCK_KEYS = ["tip_stuck_block", "tip_stuck_chain", "tip_stuck_corner"];
@@ -724,6 +726,7 @@
     this.scattered = 0; this.recentDirs = []; this.cornerMoves = 0; this.countedMoves = 0;
     this.offSeen = null; this.openShown = new Set();
     this.streak = 0; this.two = 0;
+    this.owed = null; this.repaid = null;     // = Python owed / repaid
   };
   Coach.prototype.newGame = function (a) {
     if (this.countedMoves >= 20) this.habit = this.cornerMoves / this.countedMoves;
@@ -741,6 +744,7 @@
   Coach.prototype.resync = function (a) {     // see brain2049.py
     this.prev = a;
     this.track = new Map();
+    this.owed = null;                          // an undo / assist: no praise from before it
     this.danger = a.survival < DANGER_ENTER;
     if (this.current && (this.current.key === "tip_danger" || this.current.key === "tip_trap" ||
                          !this.isValid(this.current, a))) this.current = null;   // re-derived below
@@ -755,6 +759,24 @@
     if (!cur || cur.key !== tip.key || !sameParams(cur.params, tip.params)) this.current = tip;
   };
   Coach.prototype.dismiss = function () { this.current = null; };
+  Coach.prototype.owedMilestone = function (cands, cur, a, m, steps) {   // = Python _owed
+    var isWarn = function (t) { return t.key === "tip_danger" || t.key === "tip_trap"; };
+    var isMile = function (t) { return MILESTONES.indexOf(t.key) >= 0; };
+    if (cands.some(isWarn)) {
+      var mile = cands.filter(isMile);
+      if (mile.length) this.owed = mile[0];
+      else if (cur && isMile(cur) && m - cur.born <= steps && cur !== this.repaid) this.owed = cur;
+      return;
+    }
+    var o = this.owed; this.owed = null;
+    if (!o || m - o.born > OWED_MOVES || cands.some(isMile)) return;
+    if (o.key === "tip_good_record" && (1 << a.maxRank) > o.params.value) return;
+    if (o.key === "tip_good_streak" && !a.corner) return;
+    var params = {};
+    for (var k in o.params) if (k !== "n") params[k] = o.params[k];
+    this.repaid = new Tip(o.key, PRIO_MILESTONE, m, params, { maxMoves: 2, kind: "praise", maxSecs: 3.5 });
+    cands.push(this.repaid);
+  };
   Coach.prototype.ready = function (key) {
     if (isStuckKey(key)) key = "stuck";
     else if (isReviewKey(key)) key = "review";
@@ -1047,6 +1069,7 @@
     if (cur && cur.track !== null) cur.track = mv(cur.track)[0];
     if (cur && !this.isValid(cur, a)) cur = null;
     if (!a.legal.length) { cands = []; cur = null; }   // game over: the board says it all
+    this.owedMilestone(cands, cur, a, m, steps);
     if (cands.length) {
       var top = cands[0];
       for (var c = 1; c < cands.length; c++) if (cands[c].prio > top.prio) top = cands[c];

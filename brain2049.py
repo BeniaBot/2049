@@ -1018,6 +1018,11 @@ GAP = 3
 HINT_MAX = 2             # 'big tiles side by side' / 'pick one direction': at most this often a game
 URGENT = ("tip_danger", "tip_trap", "tip_good_record", "tip_good_streak", "tip_good_best")
 URGENT_BOARD = ("tip_danger", "tip_trap")    # about the board on screen only
+MILESTONES = ("tip_good_record", "tip_good_streak", "tip_good_best")
+# A milestone a warning pushed aside is owed: said on the first calm board,
+# at most this many moves on (the human-tempo run: 'a new best score' was on
+# screen 0.3 s, then a trap warning took its place - and it was never said)
+OWED_MOVES = 6
 CORNER_KEYS = ("tip_corner_lost", "tip_corner_made", "tip_corner_goal", "tip_corner_back",
                "tip_corner_forced")
 
@@ -1054,6 +1059,8 @@ class Coach:
         self.counted_moves = 0       # moves (top tile 32+) counted at all
         self.streak = 0              # moves in a row with the top tile (64+) in a corner
         self.two = 0                 # moves in a row with two equal top tiles (TWO_RANK+)
+        self.owed = None             # a milestone a warning pushed aside (OWED_MOVES)
+        self.repaid = None           # the owed one, said again: never owed twice
         self.current = None
 
     # ---- lifecycle ------------------------------------------------------
@@ -1081,6 +1088,7 @@ class Coach:
         playing fast in the browser: the coach used to stay silent here)."""
         self.prev = analysis
         self.track = {}
+        self.owed = None                 # an undo / assist: no praise from before it
         self.danger = analysis.survival < DANGER_ENTER
         if self.current is not None and (self.current.key in URGENT_BOARD or
                                          not self.is_valid(self.current, analysis)):
@@ -1103,6 +1111,33 @@ class Coach:
     def dismiss(self):
         """The UI took the tip down (its time ran out)."""
         self.current = None
+
+    def _owed(self, cands, cur, a, m, steps):
+        """A milestone (new biggest tile, best score, corner streak) and a
+        warning on the same move: the warning goes first, and the milestone
+        is owed - also one already on screen since the move before, which
+        the warning took down before it could be read. Said on the first
+        calm board within OWED_MOVES, if still true; once (no loop of
+        praise and warnings)."""
+        if any(t.key in URGENT_BOARD for t in cands):
+            mile = [t for t in cands if t.key in MILESTONES]
+            if mile:
+                self.owed = mile[0]
+            elif cur is not None and cur.key in MILESTONES and m - cur.born <= steps \
+                    and cur is not self.repaid:
+                self.owed = cur
+            return
+        o, self.owed = self.owed, None
+        if o is None or m - o.born > OWED_MOVES or any(t.key in MILESTONES for t in cands):
+            return                       # too late, or a new milestone says it better
+        if o.key == "tip_good_record" and (1 << a.max_rank) > o.params["value"]:
+            return                       # a bigger tile since: its own praise
+        if o.key == "tip_good_streak" and not a.corner:
+            return                       # the streak is over
+        params = {k: v for k, v in o.params.items() if k != "n"}
+        self.repaid = Tip(o.key, PRIO_MILESTONE, m, params, max_moves=2, kind="praise",
+                          max_secs=3.5)
+        cands.append(self.repaid)
 
     def _ready(self, key):
         key = "stuck" if key in STUCK_KEYS else "review" if key in REVIEW_KEYS else key
@@ -1489,6 +1524,7 @@ class Coach:
             cur = None
         if not a.values:                 # game over: the board says it all
             cands, cur = [], None
+        self._owed(cands, cur, a, m, steps)
         if cands:
             top = max(cands, key=lambda t: t.prio)
             if cur is None or top.prio >= cur.prio:
