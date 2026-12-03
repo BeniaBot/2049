@@ -237,10 +237,84 @@ STRINGS = {
         "tip_open_small":"אחד קטנים מוקדם – לוח מלא בקטנים נתקע מהר",
         "tip_hint_order":"שמור את הגדולים צמודים ובסדר יורד – כך קל לאחד אותם",
         "tip_corner_made":"ה-{value} נוצר מחוץ לפינה – כדאי לאחד לכיוון הפינה",
-        "tip_good_escape":"\u05d9\u05e4\u05d4! \u05d9\u05e6\u05d0\u05ea \u05de\u05d4\u05de\u05e6\u05d1 \u05d4\u05e7\u05e9\u05d4",
-        "tip_good_freed":"\u05d9\u05e4\u05d4 \u05de\u05d0\u05d5\u05d3! \u05e9\u05d7\u05e8\u05e8\u05ea \u05d0\u05ea \u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05ea\u05e7\u05d5\u05e2",
-        "tip_good_corner":"יופי, ה-{value} בפינה",
-        "tip_good_record":"\u05de\u05e6\u05d5\u05d9\u05df! \u05d4\u05d2\u05e2\u05ea \u05dc-{value}",
+        "tip_corner_back":"ה-{value} יצא מהפינה – אפשר עוד להחזיר אותו",
+        "tip_corner_forced":"לא הייתה ברירה – עכשיו החזר את ה-{value} לפינה",
+        "tip_two_join":"שני ה-{value} יכולים להתאחד עכשיו – זה הרגע",
+        "tip_two_apart":"שני ה-{value} רחוקים זה מזה – בנה להם דרך להיפגש",
+        # a second look at the move just played: {dir} is the better move.
+        # A list = several wordings, said in turn (tip_phrase)
+        "tip_review_merge":["במהלך הקודם, {dir} היה מאחד את שני ה-{value}",
+                            "שני ה-{value} חיכו לאיחוד – {dir} היה עושה את זה",
+                            "לפני כל מהלך חפש איחוד גדול: {dir} היה מחבר את ה-{value}"],
+        "tip_review_row":["במהלך הקודם, {dir} היה שומר על השורה של ה-{big} מלאה",
+                          "השורה של ה-{big} נפתחה – {dir} היה משאיר אותה סגורה",
+                          "{dir} היה משאיר את ה-{big} מוגן בשורה שלו"],
+        "tip_review_space":["במהלך הקודם, {dir} היה משאיר יותר משבצות פנויות",
+                            "עם {dir} הלוח היה נשאר פתוח יותר",
+                            "משבצת פנויה שווה זהב – {dir} היה חוסך כמה"],
+        "tip_review_move":["במהלך הקודם, {dir} היה עדיף",
+                           "שווה לעצור רגע: {dir} היה המהלך החזק",
+                           "{dir} היה משאיר את הלוח במצב טוב יותר"],
+        "tip_good_precise":["בדיוק המהלך הנכון",
+                            "זה היה המהלך היחיד שעבד – ומצאת אותו",
+                            "מהלך של מקצוען"],
+        "tip_good_streak":["{moves} מהלכים וה-{value} עדיין בפינה – משמעת!",
+                           "{moves} מהלכים בפינה – ה-{value} כבר מקבל שם דואר",
+                           "ה-{value} שומר על הפינה כבר {moves} מהלכים. יציב!"],
+        "tip_good_best":["שיא ניקוד חדש! מכאן כל נקודה היא בונוס",
+                         "עברת את השיא שלך – הוא כבר מאחוריך",
+                         "שיא חדש! עכשיו רק להמשיך באותו קצב"],
+        "tip_good_escape":["יפה! יצאת מהמצב הקשה",
+                           "חילוץ מוצלח – הלוח נושם שוב",
+                           "היה צפוף, ויצאת. כל הכבוד"],
+        "tip_good_freed":["יפה מאוד! שחררת את האריח התקוע",
+                          "הפקק השתחרר – מהלך חכם",
+                          "האריח התקוע כבר לא תקוע. יפה!"],
+        "tip_good_corner":["יופי, ה-{value} בפינה",
+                           "ה-{value} חזר הביתה",
+                           "ה-{value} במקום – בדיוק ככה"],
+        # a new biggest tile: a plain word when the player's own best is not
+        # known (a game that does not count)...
+        "tip_good_record":["מצוין! הגעת ל-{value}",
+                           "{value} על הלוח – יפה!",
+                           "הנה {value}. ממשיכים"],
+        # ...a first ever, a line for each tile...
+        "record_first":{
+            "256":"256 ראשון! מכאן זה כבר משחק רציני",
+            "512":"512 ראשון! האריחים מתחילים לכבד אותך",
+            "1024":"1024 ראשון! עוד אחד כזה, ויש 2048",
+            "2048":"2048 ראשון! עכשיו חסר רק 1 בשביל שם המשחק",
+            "4096":"4096 ראשון! ברוך הבא למועדון של מעטים",
+            "8192":"8192 ראשון! זה כבר לא מזל – זו שיטה",
+            "16384":"16384 ראשון! הלוח מתחיל להיראות קטן עליך",
+            "32768":"32768 ראשון! את המסך הזה כדאי לצלם",
+            "65536":"65536! נגמרו לנו המחמאות – בחר לך אחת",
+        },
+        "record_first_any":"{value} ראשון! למשחק כבר אין מילים",
+        # ...the old best again ({prev} = the best before)...
+        "record_tie":["{value} – בדיוק השיא שלך. עוד צעד לשטח חדש",
+                      "השתווית לשיא שלך: {value}. מכאן רק למעלה",
+                      "{value}, כמו בשיא. והפעם ממשיכים הלאה?"],
+        # ...or one more of many, below the best
+        "record_again":{
+            "256":["256 – החימום מאחוריך", "256 על הלוח. ה-{prev} שלך מחכה",
+                   "שוב 256 – בסיס יציב"],
+            "512":["512 – הכיוון נכון", "512! הפינה עובדת בשבילך",
+                   "עוד 512 בכיס, בדרך ל-{prev}"],
+            "1024":["1024! עכשיו לבנות לו אח", "1024 – כאן כדאי להאט",
+                    "1024 על הלוח. מכאן זה מתחיל להיות מעניין"],
+            "2048":["2048 שוב! אצלך זה כבר הרגל", "2048 – בשבילך זו רק תחנה בדרך",
+                    "עוד 2048 – בדרך ל-{prev} שלך"],
+            "4096":["4096 שוב! מעטים מגיעים, אתה חוזר", "4096 – אתה מסתובב כאן כמו בבית",
+                    "4096. הקצב שלך מדבר בעד עצמו"],
+            "8192":["8192 שוב – יציבות של מקצוען", "8192! השיטה עובדת, אל תיגע בה",
+                    "8192 – הלוח כבר מכיר אותך"],
+            "16384":["16384 שוב! צריך להמציא לך רמה חדשה", "16384 – שקט, מומחה בעבודה",
+                     "16384. מישהו פה רציני מאוד"],
+            "32768":["32768 שוב?! אתה כבר לא משחק – אתה מלמד",
+                     "32768 – גם את זה כדאי לצלם"],
+        },
+        "record_again_any":["{value}! המשחק כבר לא יודע מה להגיד", "{value} – בלי מילים"],
         "places":{
             "corner_tl":"\u05d1\u05e4\u05d9\u05e0\u05d4 \u05d4\u05e9\u05de\u05d0\u05dc\u05d9\u05ea \u05d4\u05e2\u05dc\u05d9\u05d5\u05e0\u05d4", "corner_tr":"\u05d1\u05e4\u05d9\u05e0\u05d4 \u05d4\u05d9\u05de\u05e0\u05d9\u05ea \u05d4\u05e2\u05dc\u05d9\u05d5\u05e0\u05d4",
             "corner_bl":"\u05d1\u05e4\u05d9\u05e0\u05d4 \u05d4\u05e9\u05de\u05d0\u05dc\u05d9\u05ea \u05d4\u05ea\u05d7\u05ea\u05d5\u05e0\u05d4", "corner_br":"\u05d1\u05e4\u05d9\u05e0\u05d4 \u05d4\u05d9\u05de\u05e0\u05d9\u05ea \u05d4\u05ea\u05d7\u05ea\u05d5\u05e0\u05d4",
@@ -291,7 +365,7 @@ STRINGS = {
         "actions":{
             "force_2":"\u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05d1\u05d0 \u05d9\u05d4\u05d9\u05d4 2",
             "force_4":"\u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05d1\u05d0 \u05d9\u05d4\u05d9\u05d4 4",
-            "spawn_corner":"\u05d0\u05e8\u05d9\u05d7 \u05d7\u05d3\u05e9 \u05d1\u05e9\u05d5\u05dc\u05d9\u05d9\u05dd",
+            "spawn_corner":"אריח חדש רחוק מהגדול",
             "clean_stuck":"\u05e0\u05e7\u05d4 \u05d0\u05e8\u05d9\u05d7 \u05ea\u05e7\u05d5\u05e2",
             "undo":"\u05d1\u05d8\u05dc \u05de\u05d4\u05dc\u05da",
             "smart_spawn":"\u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05d1\u05d0 \u2013 \u05d1\u05d3\u05d9\u05d5\u05e7 \u05de\u05d4 \u05e9\u05e6\u05e8\u05d9\u05da",
@@ -299,7 +373,7 @@ STRINGS = {
         "action_detail":{
             "force_2":"\u05d4\u05d7\u05d6\u05e7 \u05d1\u05de\u05d4\u05dc\u05da \u2013 \u05d4\u05d0\u05e8\u05d9\u05d7 \u05e9\u05d9\u05d5\u05e4\u05d9\u05e2 \u05d9\u05d4\u05d9\u05d4 2 \u05d5\u05dc\u05d0 4 (\u05e9\u05d5\u05de\u05e8 \u05e2\u05dc \u05dc\u05d5\u05d7 \u05e0\u05e7\u05d9)",
             "force_4":"\u05d4\u05d7\u05d6\u05e7 \u05d1\u05de\u05d4\u05dc\u05da \u2013 \u05d4\u05d0\u05e8\u05d9\u05d7 \u05e9\u05d9\u05d5\u05e4\u05d9\u05e2 \u05d9\u05d4\u05d9\u05d4 4 (\u05e6\u05d5\u05d1\u05e8 \u05e0\u05e7\u05d5\u05d3\u05d5\u05ea \u05de\u05d4\u05e8)",
-            "spawn_corner":"\u05d4\u05d7\u05d6\u05e7 \u05d1\u05de\u05d4\u05dc\u05da \u2013 \u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05d7\u05d3\u05e9 \u05d9\u05d5\u05e4\u05d9\u05e2 \u05d1\u05e9\u05d5\u05dc\u05d9\u05d9\u05dd \u05d5\u05dc\u05d0 \u05d1\u05de\u05e8\u05db\u05d6",
+            "spawn_corner":"החזק במהלך – האריח החדש יופיע רחוק מהאריח הגדול, לא על השרשרת",
             "clean_stuck":"\u05dc\u05d7\u05d9\u05e6\u05d4 \u2013 \u05d1\u05de\u05d4\u05dc\u05da \u05d4\u05d1\u05d0 \u05e0\u05e2\u05dc\u05dd \u05d4\u05d0\u05e8\u05d9\u05d7 \u05e9\u05d4\u05db\u05d9 \u05de\u05e4\u05e8\u05d9\u05e2 (\u05e0\u05e8\u05d0\u05d4 \u05db\u05de\u05d5 \u05de\u05d9\u05d6\u05d5\u05d2)",
             "undo":"\u05dc\u05d7\u05d9\u05e6\u05d4 \u2013 \u05de\u05d7\u05d6\u05d9\u05e8 \u05d0\u05ea \u05d4\u05dc\u05d5\u05d7 \u05dc\u05e4\u05e0\u05d9 \u05d4\u05de\u05d4\u05dc\u05da \u05d4\u05d0\u05d7\u05e8\u05d5\u05df",
             "smart_spawn":"\u05d4\u05d7\u05d6\u05e7 \u05d1\u05de\u05d4\u05dc\u05da \u2013 \u05d4\u05de\u05e9\u05d7\u05e7 \u05d1\u05d5\u05d7\u05e8 \u05d0\u05d9\u05d6\u05d4 \u05d0\u05e8\u05d9\u05d7 \u05d5\u05d0\u05d9\u05e4\u05d4, \u05dc\u05d8\u05d5\u05d1\u05ea\u05da",
@@ -377,10 +451,78 @@ STRINGS = {
         "tip_open_small":"Merge small tiles early - a board full of small ones jams fast",
         "tip_hint_order":"Keep big tiles side by side, in descending order - they merge easily",
         "tip_corner_made":"Your {value} was made outside the corner - merge toward the corner",
-        "tip_good_escape":"Nice - you got out of that tight spot",
-        "tip_good_freed":"Great - you freed the stuck tile",
-        "tip_good_corner":"Good - your {value} is in the corner",
-        "tip_good_record":"Excellent - you reached {value}!",
+        "tip_corner_back":"Your {value} left its corner - you can still bring it back",
+        "tip_corner_forced":"No choice there - now bring your {value} back to a corner",
+        "tip_two_join":"Your two {value}s can merge right now - this is the moment",
+        "tip_two_apart":"Your two {value}s are far apart - build them a way to meet",
+        "tip_review_merge":["Last move, {dir} would have merged your two {value}s",
+                            "Your two {value}s were waiting - {dir} would have joined them",
+                            "Look for a big merge first: {dir} would have joined the {value}s"],
+        "tip_review_row":["Last move, {dir} would have kept your {big}'s row full",
+                          "Your {big}'s row opened up - {dir} would have kept it shut",
+                          "{dir} would have kept your {big} safe in its row"],
+        "tip_review_space":["Last move, {dir} would have left more free cells",
+                            "With {dir} the board would have stayed more open",
+                            "A free cell is gold - {dir} would have saved a few"],
+        "tip_review_move":["Last move, {dir} was better",
+                           "Worth a pause: {dir} was the strong move",
+                           "{dir} would have left the board in better shape"],
+        "tip_good_precise":["Exactly the right move",
+                            "That was the only move that worked - and you found it",
+                            "A pro's move"],
+        "tip_good_streak":["{moves} moves and your {value} still holds its corner - discipline!",
+                           "{moves} moves in the corner - your {value} gets its mail there now",
+                           "Your {value} has kept its corner for {moves} moves. Steady!"],
+        "tip_good_best":["New best score! Every point from here is a bonus",
+                         "You passed your best - it is behind you now",
+                         "New best! Now just keep the pace"],
+        "tip_good_escape":["Nice - you got out of that tight spot",
+                           "Rescue complete - the board can breathe again",
+                           "That was tight, and you got out. Well done"],
+        "tip_good_freed":["Great - you freed the stuck tile",
+                          "The jam is cleared - smart move",
+                          "The stuck tile is not stuck anymore. Nice!"],
+        "tip_good_corner":["Good - your {value} is in the corner",
+                           "Your {value} is back home",
+                           "Your {value} is in place - just like that"],
+        "tip_good_record":["Excellent - you reached {value}!",
+                           "{value} on the board - nice!",
+                           "There's {value}. Keep going"],
+        "record_first":{
+            "256":"Your first 256! Now it's a real game",
+            "512":"Your first 512! The tiles are starting to respect you",
+            "1024":"Your first 1024! One more like it and there's 2048",
+            "2048":"Your first 2048! Only 1 short of this game's name",
+            "4096":"Your first 4096! Welcome to a very small club",
+            "8192":"Your first 8192! That's not luck anymore - that's a method",
+            "16384":"Your first 16384! The board is starting to look small on you",
+            "32768":"Your first 32768! Take a screenshot of this one",
+            "65536":"65536! We're out of compliments - pick one yourself",
+        },
+        "record_first_any":"Your first {value}! The game is lost for words",
+        "record_tie":["{value} - exactly your best. One more step to new ground",
+                      "You matched your best: {value}. Only up from here",
+                      "{value}, just like your best. Going further this time?"],
+        "record_again":{
+            "256":["256 - warm-up done", "256 on the board. Your {prev} is waiting",
+                   "256 again - a solid base"],
+            "512":["512 - right on course", "512! The corner is working for you",
+                   "Another 512, on the way to your {prev}"],
+            "1024":["1024! Now build it a twin", "1024 - time to slow down",
+                    "1024 on the board. Now it gets interesting"],
+            "2048":["2048 again! For you it's a habit", "2048 - just a stop on your way",
+                    "Another 2048 - on the way to your {prev}"],
+            "4096":["4096 again! Few get here - you come back",
+                    "4096 - you walk around here like it's home",
+                    "4096. Your pace speaks for itself"],
+            "8192":["8192 again - a pro's consistency", "8192! The method works - don't touch it",
+                    "8192 - the board knows you by now"],
+            "16384":["16384 again! We need a new level for you", "16384 - quiet, expert at work",
+                     "16384. Someone here is very serious"],
+            "32768":["32768 again?! You're not playing anymore - you're teaching",
+                     "32768 - take a screenshot of this one too"],
+        },
+        "record_again_any":["{value}! The game doesn't know what to say", "{value} - no words"],
         "places":{
             "corner_tl":"in the top-left corner", "corner_tr":"in the top-right corner",
             "corner_bl":"in the bottom-left corner", "corner_br":"in the bottom-right corner",
@@ -425,7 +567,7 @@ STRINGS = {
         "actions":{
             "force_2":"Next tile will be 2",
             "force_4":"Next tile will be 4",
-            "spawn_corner":"New tile at the edge",
+            "spawn_corner":"New tile far from the biggest",
             "clean_stuck":"Clear a stuck tile",
             "undo":"Undo a move",
             "smart_spawn":"Next tile: exactly what you need",
@@ -433,7 +575,7 @@ STRINGS = {
         "action_detail":{
             "force_2":"Hold during a move - new tile spawns as 2, not 4 (keeps board tidy)",
             "force_4":"Hold during a move - new tile spawns as 4 (scores faster)",
-            "spawn_corner":"Hold during a move - new tile appears at the edge, not the middle",
+            "spawn_corner":"Hold during a move - the new tile lands far from your biggest, off its chain",
             "clean_stuck":"Tap - on your next move the tile that hurts most vanishes (looks like a merge)",
             "undo":"Tap - restores the board to before your last move",
             "smart_spawn":"Hold during a move - the game picks the tile and the spot, in your favor",
@@ -466,6 +608,34 @@ HOLD_ACTIONS = {"smart_spawn","force_2","force_4","spawn_corner"}
 TAP_ACTIONS  = {"clean_stuck","undo"} | set(LIVE_ACTIONS)
 
 DIR_ARROWS = {"left":"←", "right":"→", "up":"↑", "down":"↓"}
+
+
+def tip_phrase(S, key, params, seed=0):
+    """The wording of a tip, from one language's strings S. A list holds
+    several wordings: params["n"] (how many times the coach said this tip
+    before - per value for a record) picks the next, so the same line never
+    comes twice running; seed shifts where each session starts.
+    A new biggest tile depends on the player's own best before it (prev):
+    above it a line for that very tile (a first ever), equal to it 'your
+    best again', below it one more of many - and with no prev (a game that
+    does not count) a plain word of praise."""
+    n = params.get("n", 0) + seed
+
+    def one(t):
+        if isinstance(t, (list, tuple)):
+            return t[n % len(t)] if t else ""
+        return t or ""
+    if key == "tip_good_record" and "prev" in params:
+        v, prev = params.get("value", 0), params["prev"]
+        if v > prev:
+            t = S.get("record_first", {}).get(str(v)) or S.get("record_first_any")
+        elif v == prev:
+            t = S.get("record_tie")
+        else:
+            t = S.get("record_again", {}).get(str(v)) or S.get("record_again_any")
+        if t:
+            return one(t)
+    return one(S.get(key, ""))
 
 def live_record_board(n, target, rng=random):
     """A board from a strong game, a few moves before `target`: the big tiles
@@ -559,6 +729,9 @@ def default_config():
         "grid_size":4, "language":"he", "active_profile":0,
         # a best for each board size (a 6x6 score says nothing about a 4x4 one)
         "highscores":{str(n): 0 for n in BOARD_SIZES},
+        # the biggest tile ever made on each size - under the same rule as the
+        # best score - so the coach knows a first 2048 from the tenth
+        "best_tiles":{str(n): 0 for n in BOARD_SIZES},
         "sound":True, "infinite":True, "show_tips":True, "resume_game":True,
         "persist_cheats":False,
         "count_cheats_in_best":False, "difficulty":"normal",
@@ -625,6 +798,25 @@ def _bests_from_one(saved):
         bests[str(n if n in BOARD_SIZES else 4)] = saved["highscore"]
     return bests
 
+def _is_tile(v):
+    return _is_score(v) and (v == 0 or (v >= 2 and v & (v - 1) == 0))
+
+def _tiles_from_scores(highscores):
+    """Configs from before 1.4 kept no best tile: guess it from the best
+    score, from ABOVE (the biggest tile that score could hold), so the coach
+    never calls a tile 'your first' that the player has made before. A tile
+    2^r takes about (r-1)*2^r points to build; with fours, ~80% of that."""
+    out = {}
+    for n in BOARD_SIZES:
+        hs = highscores.get(str(n), 0)
+        t = 0
+        r = 2
+        while hs > 0 and r <= 20 and (r - 2) * (1 << r) * 0.8 <= hs:
+            t = 1 << r
+            r += 1
+        out[str(n)] = t
+    return out
+
 def _sanitize_config(cfg):
     """Coerce every field to a sane value so a hand-edited or half-written
     config can never crash the game (e.g. an unknown language)."""
@@ -647,6 +839,10 @@ def _sanitize_config(cfg):
     hs = cfg.get("highscores")
     hs = hs if isinstance(hs, dict) else {}
     cfg["highscores"] = {str(n): (hs[str(n)] if _is_score(hs.get(str(n))) else 0)
+                         for n in BOARD_SIZES}
+    bt = cfg.get("best_tiles")
+    bt = bt if isinstance(bt, dict) else {}
+    cfg["best_tiles"] = {str(n): (bt[str(n)] if _is_tile(bt.get(str(n))) else 0)
                          for n in BOARD_SIZES}
     profs = cfg.get("profiles")
     if not (isinstance(profs, list) and profs
@@ -677,6 +873,9 @@ def load_config():
             cfg.update(saved)
             if not isinstance(saved.get("highscores"), dict):
                 cfg["highscores"] = _bests_from_one(saved)
+            if not isinstance(saved.get("best_tiles"), dict):
+                hs = cfg["highscores"]
+                cfg["best_tiles"] = _tiles_from_scores(hs if isinstance(hs, dict) else {})
             cfg["config_version"] = CONFIG_VERSION
             if not cfg.get("profiles"):
                 cfg["profiles"] = default_config()["profiles"]
@@ -1517,6 +1716,7 @@ class Game:
         # --- the brain -------------------------------------------------
         self.analyst = Analyst()       # analyses on a worker thread
         self.coach = brain.Coach()     # turns analyses into tips
+        self._phrase_seed = random.randrange(1 << 16)   # where each wording round starts
         self._board_tag = 0            # bumps on every board change
         self._coach_tag = 0            # last tag the coach has seen
         self._pending_coach = {}       # tag -> what happened (for the coach)
@@ -1806,13 +2006,25 @@ class Game:
         """The saved best of the board being played."""
         return self.cfg["highscores"].get(str(self.board.size), 0)
 
-    def update_highscore(self):
-        # A game "counts" for the saved best if it was cheat-free, OR the player
-        # explicitly enabled "count cheats in best". Otherwise the best still
-        # rises on screen (see draw) but is never written to disk.
+    def _counts_for_best(self):
+        """A game "counts" for the saved best if it was cheat-free, OR the
+        player explicitly enabled "count cheats in best"."""
         cheating = getattr(self, "cheat_used_this_game", False) or self._active_cheat_on()
-        if cheating and not self.cfg.get("count_cheats_in_best", False):
+        return not cheating or self.cfg.get("count_cheats_in_best", False)
+
+    def best_tile(self):
+        """The biggest tile ever made (and counted) on this board size."""
+        return self.cfg.get("best_tiles", {}).get(str(self.board.size), 0)
+
+    def update_highscore(self):
+        # Otherwise the best still rises on screen (see draw) but is never
+        # written to disk.
+        if not self._counts_for_best():
             return
+        top = self.board.max_tile()
+        if top > self.best_tile():
+            self.cfg.setdefault("best_tiles", {})[str(self.board.size)] = top
+            self._cfg_dirty = True
         if self.board.score > self.best_score():
             # written when the board is at rest (and on quit) - a safe write
             # on every record-breaking move used to cost a frame mid-slide
@@ -2043,6 +2255,13 @@ class Game:
             if a is None or how is None:
                 continue
             if how == "new" or news:
+                # 'your first 2048' vs 'again': the best before this game
+                bt = self.best_tile()
+                self.coach.best_ever = bt.bit_length() - 1 if bt else 0
+                # 'a new best score': once a game, only past a real best that
+                # this game is not itself (a resumed record game)
+                best = self.best_score()
+                self._best_to_beat = best if best > self.board.score else 0
                 self.coach.new_game(a)
             elif burst and burst[0][0] == self._coach_tag + 1 and \
                     all(isinstance(h, tuple) for _, h in burst):
@@ -2054,8 +2273,16 @@ class Game:
                         moved = brain.compose_moves(moved, h[2])
                     dirs.append(h[1])
                     cheated = cheated or h[3]
+                counts = self._counts_for_best()
+                if not counts:
+                    self.coach.best_ever = None     # no 'first ever' in this game
+                beat = getattr(self, "_best_to_beat", 0)
+                record_score = bool(counts and beat and self.board.score > beat)
+                if record_score:
+                    self._best_to_beat = 0          # said once
                 self.coach.on_move(dirs[-1], moved, a, cheated,
-                                   steps=len(burst), dirs=dirs)
+                                   steps=len(burst), dirs=dirs,
+                                   record_score=record_score)
             else:
                 self.coach.resync(a)      # an assist / undo in between
             self._coach_tag = tag
@@ -2067,7 +2294,8 @@ class Game:
                     self._tip_since = time.monotonic()
             elif self.coach.current is not None and self.coach.current is not self._tip \
                     and (self.coach.current.kind in ("info", "praise") or
-                         self.coach.current.key in ("tip_corner_lost", "tip_corner_made")) \
+                         self.coach.current.key in ("tip_corner_lost", "tip_corner_made",
+                                                   "tip_corner_back")) \
                     and not self._keep_tip(self.coach.current, a):
                 # the board already moved on (fast play): a general tip, praise,
                 # or a word about a move just made ("it left its corner") is not
@@ -2136,8 +2364,13 @@ class Game:
             fmt["big"] = str(p["big"])
         if "place" in p:
             fmt["place"] = L("places").get(p["place"], "")
+        if "moves" in p:
+            fmt["moves"] = str(p["moves"])
+        if "prev" in p:
+            fmt["prev"] = str(p["prev"])
         try:
-            return L(tip.key).format(**fmt)
+            return tip_phrase(STRINGS[self.cfg["language"]], tip.key, p,
+                              self._phrase_seed).format(**fmt)
         except Exception:
             return ""
 
@@ -3436,12 +3669,16 @@ class Game:
         self._confirm = None
         if which == "reset_settings":
             hs = self.cfg["highscores"]         # keep the bests
+            bt = self.cfg.get("best_tiles")
             self.cfg = default_config()
             self.cfg["highscores"] = hs
+            if isinstance(bt, dict):
+                self.cfg["best_tiles"] = bt
             save_config(self.cfg); self._sync_lang(); self.new_game()
             self.toast = [self.L("done_reset"), 150]
         elif which == "reset_score":
             self.cfg["highscores"][str(self.board.size)] = 0    # this board's only
+            self.cfg.setdefault("best_tiles", {})[str(self.board.size)] = 0
             save_config(self.cfg)
             self.toast = [self.L("done_reset"), 150]
 

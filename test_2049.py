@@ -618,6 +618,167 @@ class TestCoach(unittest.TestCase):
         self.assertEqual(c.off_corner, 0)
         self.assertEqual(len(c.recent_dirs), 5)
 
+    # ---- situations added 3.12.2026: each board was found in simulated
+    #      games, the move is the one played there ---------------------------
+    def played(self, before, d, spawn_at, best_ever=0):
+        c = self.fresh(before)
+        c.best_ever = best_ever
+        moved, after = self.real_move(before, B.DIR_NAMES[d], spawn_at)
+        return c, c.on_move(d, moved, ana(after))
+
+    def test_review_names_the_merge_the_move_missed(self):
+        # left leaves the two 128s apart; up joins them
+        _, tip = self.played([[2, 4, 128, 256], [0, 4, 128, 16], [4, 8, 16, 8],
+                              [4, 2, 4, 2]], B.LEFT, (1, 3))
+        self.assertEqual(tip.key, "tip_review_merge")
+        self.assertEqual((tip.params["dir"], tip.params["value"]), (B.UP, 128))
+        self.assertEqual(tip.kind, "info")          # gold: a lesson, not a scolding
+
+    def test_review_names_the_corner_row_the_move_opened(self):
+        _, tip = self.played([[2, 8, 64, 128], [4, 32, 2, 2], [128, 16, 8, 2],
+                              [2, 0, 4, 0]], B.LEFT, (1, 3))
+        self.assertEqual(tip.key, "tip_review_row")
+        self.assertEqual(tip.params["big"], 128)
+
+    def test_review_names_the_space_the_move_wasted(self):
+        _, tip = self.played([[2, 0, 2, 0], [64, 4, 32, 2], [2, 16, 4, 4],
+                              [4, 4, 16, 64]], B.UP, (3, 1))
+        self.assertEqual(tip.key, "tip_review_space")
+
+    def test_review_without_a_simple_reason_still_names_the_move(self):
+        _, tip = self.played([[0, 64, 32, 4], [0, 8, 2, 8], [2, 0, 4, 2],
+                              [0, 0, 0, 0]], B.UP, (1, 0))
+        self.assertEqual(tip.key, "tip_review_move")
+        self.assertIn("dir", tip.params)
+
+    def test_the_one_right_move_among_many_is_praised(self):
+        _, tip = self.played([[0, 2, 0, 8], [128, 16, 64, 64], [4, 8, 16, 16],
+                              [2, 2, 8, 128]], B.UP, (3, 0))
+        self.assertEqual(tip.key, "tip_good_precise")
+        self.assertEqual(tip.kind, "praise")
+
+    def test_forced_out_of_the_corner_is_no_blame(self):
+        # left and up do nothing; right and down both move the 128 out
+        _, tip = self.played([[128, 16, 8, 0], [16, 4, 2, 0], [4, 2, 0, 0],
+                              [0, 0, 0, 0]], B.DOWN, (0, 1))
+        self.assertEqual(tip.key, "tip_corner_forced")
+        self.assertEqual(tip.params["value"], 128)
+        self.assertEqual(tip.kind, "info")
+
+    def test_two_top_tiles_that_can_join_are_named(self):
+        before = [[2, 0, 2, 128], [0, 0, 4, 128], [0, 0, 16, 16], [0, 4, 4, 8]]
+        c = self.fresh(before)
+        c.on_move(B.RIGHT, ident(before), ana(before))  # a pair, for a move already
+        moved, after = self.real_move(before, "right", (0, 0))
+        tip = c.on_move(B.RIGHT, moved, ana(after))
+        self.assertEqual(tip.key, "tip_two_join")
+        self.assertEqual(tip.params["value"], 128)
+
+    def test_two_top_tiles_far_apart_are_named(self):
+        rows = [[256, 4, 32, 8], [8, 16, 4, 2], [4, 256, 0, 0], [2, 4, 0, 0]]
+        c = self.fresh(rows)
+        a = ana(rows)
+        tips = [c.on_move(B.LEFT, ident(rows), a) for _ in range(6)]
+        self.assertIn(("tip_two_apart", 256),
+                      [(t.key, t.params.get("value")) for t in tips if t])
+
+    def test_record_praise_knows_the_players_own_best(self):
+        before = [[0, 0, 4, 128], [2, 0, 4, 128], [0, 0, 0, 32], [0, 0, 8, 8]]
+        # never made more than a 128: a first 256
+        c, tip = self.played(before, B.UP, (0, 1), best_ever=7)
+        self.assertEqual(tip.key, "tip_good_record")
+        self.assertEqual((tip.params["value"], tip.params["prev"]), (256, 128))
+        self.assertEqual(c.best_ever, 8)
+        # made 256 before: the old best again; 2048 before: one more of many
+        self.assertEqual(self.played(before, B.UP, (0, 1), best_ever=8)[1].params["prev"], 256)
+        self.assertEqual(self.played(before, B.UP, (0, 1), best_ever=11)[1].params["prev"], 2048)
+        # a brand-new player: prev 0; a game that does not count: no prev at all
+        self.assertEqual(self.played(before, B.UP, (0, 1), best_ever=0)[1].params["prev"], 0)
+        self.assertNotIn("prev", self.played(before, B.UP, (0, 1), best_ever=None)[1].params)
+
+    def test_record_wordings_turn_per_tile(self):
+        # the same 256 praised twice gets its next wording (n), whatever came between
+        before = [[0, 0, 4, 128], [2, 0, 4, 128], [0, 0, 0, 32], [0, 0, 8, 8]]
+        c, tip = self.played(before, B.UP, (0, 1), best_ever=11)
+        self.assertEqual(tip.params["n"], 0)
+        c.said["tip_good_record:512"] = 5
+        c.new_game(ana(before))
+        c.current = None
+        moved, after = self.real_move(before, "up", (0, 1))
+        self.assertEqual(c.on_move(B.UP, moved, ana(after)).params["n"], 1)
+
+    def test_a_long_stay_in_the_corner_is_praised(self):
+        rows = [[0, 0, 0, 0], [0, 0, 0, 2], [0, 2, 4, 8], [2, 8, 32, 128]]
+        c = self.fresh(rows)
+        a = ana(rows)
+        tips = [c.on_move(B.LEFT, ident(rows), a) for _ in range(B.STREAK_EVERY)]
+        self.assertEqual(tips[-1].key, "tip_good_streak")
+        self.assertEqual(tips[-1].params["moves"], B.STREAK_EVERY)
+        self.assertEqual(tips[-1].params["value"], 128)
+
+    def test_a_new_best_score_is_praised_once(self):
+        rows = [[0, 0, 0, 0], [0, 0, 0, 2], [0, 2, 4, 8], [2, 8, 32, 128]]
+        c = self.fresh(rows)
+        tip = c.on_move(B.LEFT, ident(rows), ana(rows), record_score=True)
+        self.assertEqual(tip.key, "tip_good_best")
+        self.assertEqual(tip.kind, "praise")
+
+    def test_evil_and_far_cells(self):
+        b = B.to_ranks([[4, 0, 0, 8], [16, 0, 32, 64], [128, 256, 0, 2], [2, 4, 8, 16]])[0]
+        self.assertEqual(B.far_cells(b, 4), [2])          # (0,2): farthest from the 256
+        worst = B.evil_cells(b, 4, 1)
+        self.assertTrue(worst and all(b[i] == 0 for i in worst))
+        self.assertEqual(B.evil_cells(b, 4, 1, cells=[5]), [5])
+
+
+class TestTipPhrases(unittest.TestCase):
+    """The wording of a tip (2049.tip_phrase): records by the player's best,
+    several wordings in turn."""
+    def phrase(self, lang, key, **params):
+        return g.tip_phrase(g.STRINGS[lang], key, params)
+
+    def test_record_first_tie_again_or_plain(self):
+        for lang in ("he", "en"):
+            S = g.STRINGS[lang]
+            self.assertEqual(self.phrase(lang, "tip_good_record", value=2048, prev=1024),
+                             S["record_first"]["2048"])
+            self.assertIn(self.phrase(lang, "tip_good_record", value=2048, prev=2048),
+                          S["record_tie"])
+            self.assertIn(self.phrase(lang, "tip_good_record", value=2048, prev=8192),
+                          S["record_again"]["2048"])
+            self.assertIn(self.phrase(lang, "tip_good_record", value=2048),
+                          S["tip_good_record"])
+            # past the table: the general lines
+            self.assertEqual(self.phrase(lang, "tip_good_record", value=1 << 17, prev=0),
+                             S["record_first_any"])
+            self.assertIn(self.phrase(lang, "tip_good_record", value=1 << 17, prev=1 << 18),
+                          S["record_again_any"])
+
+    def test_each_tile_has_its_own_lines(self):
+        for lang in ("he", "en"):
+            S = g.STRINGS[lang]
+            firsts = [S["record_first"][str(1 << r)] for r in range(8, 17)]
+            self.assertEqual(len(set(firsts)), len(firsts))
+            again = [x for v in S["record_again"].values() for x in v]
+            self.assertEqual(len(set(again)), len(again))
+
+    def test_a_wording_never_comes_twice_running(self):
+        for lang in ("he", "en"):
+            for key, v in g.STRINGS[lang].items():
+                if key.startswith("tip_") and isinstance(v, list):
+                    self.assertGreaterEqual(len(v), 2, key)
+                    said = [self.phrase(lang, key, n=n) for n in range(2 * len(v))]
+                    self.assertTrue(all(a != b for a, b in zip(said, said[1:])), key)
+
+    def test_every_varied_tip_has_wordings_in_both_languages(self):
+        for lang in ("he", "en"):
+            S = g.STRINGS[lang]
+            for key in B.VARIED:
+                self.assertIsInstance(S[key], list, (lang, key))
+            for key in B.COOLDOWN:
+                if key.startswith("tip_") and key != "tip_open_rule":
+                    self.assertIn(key, S, (lang, key))
+
 
 # ===========================================================================
 #  Evil difficulty (unchanged behavior)
@@ -725,6 +886,19 @@ class TestConfig(unittest.TestCase):
         self.assertIs(cfg["sound"], True)
         self.assertEqual(cfg["active_profile"], 0)
         self.assertEqual(cfg["profiles"][0]["map"], {})
+
+    def test_best_tiles_saved_per_size_and_guessed_for_old_configs(self):
+        self.assertEqual(g.default_config()["best_tiles"], {"4": 0, "5": 0, "6": 0})
+        # a config from before 1.4: the best tile is guessed from the best
+        # score, from above - a 20000 game could not have held a 4096
+        with open(g.CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump({"config_version": 4, "highscores": {"4": 20000, "5": 3000, "6": 0}}, f)
+        cfg = g.load_config()
+        self.assertEqual(cfg["best_tiles"], {"4": 2048, "5": 512, "6": 0})
+        # junk never survives
+        with open(g.CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump({"config_version": 4, "best_tiles": {"4": 3, "5": "x", "6": 1024}}, f)
+        self.assertEqual(g.load_config()["best_tiles"], {"4": 0, "5": 0, "6": 1024})
 
     def test_kept_cheats_get_the_live_record_keys(self):
         # a config from before 1.3, cheats kept: Mode 4 gets 4/8/1 - but a key
@@ -1118,6 +1292,65 @@ class TestGameFlow(unittest.TestCase):
             self.key(k)                     # all inside one slide
         self.settle()
         self.assertEqual(self.game._move_no - before, 4)
+
+    def test_every_tip_wording_fits_the_card(self):
+        # each wording of each tip, in both languages, with the longest
+        # numbers it can carry: no placeholder left, two lines at most
+        gm = self.game
+        lang0 = gm.cfg["language"]
+        P = {"dir": 0, "bad": [0, 1], "value": 16384, "big": 16384,
+             "place": "corner_tl", "moves": 1200, "prev": 32768}
+        try:
+            for lang in ("he", "en"):
+                gm.cfg["language"] = lang
+                S = g.STRINGS[lang]
+                cases = [(k, {}) for k in S if k.startswith("tip_")]
+                for r in range(8, 18):
+                    v = 1 << r
+                    for prev in (0, v, v * 4):
+                        cases.append(("tip_good_record", {"value": v, "prev": prev}))
+                for k, extra in cases:
+                    for n in range(4):
+                        params = dict(P, n=n)
+                        if k == "tip_good_record":
+                            params.pop("prev")
+                        params.update(extra)
+                        txt = gm.tip_text(B.Tip(k, 0, 0, params))
+                        self.assertTrue(txt, (lang, k, n))
+                        self.assertNotIn("{", txt, (lang, k, n))
+                        lines = gm._wrap(txt, gm.f_tiny, gm.W - 48 - 60)
+                        self.assertLessEqual(len(lines), 2, (lang, k, txt))
+        finally:
+            gm.cfg["language"] = lang0
+
+    def test_the_coach_gets_the_players_best_tile(self):
+        gm = self.game
+        bt0 = dict(gm.cfg["best_tiles"])
+        gm.cfg["active_profile"] = 0          # cheat keys set = cheating (as for the best score)
+        try:
+            gm.cfg["best_tiles"]["4"] = 1024
+            gm.new_game()
+            self.settle()
+            self.assertEqual(gm.coach.best_ever, 10)
+            gm.cfg["best_tiles"]["4"] = 0                 # a new player
+            gm.new_game()
+            self.settle()
+            self.assertEqual(gm.coach.best_ever, 0)
+            # a record tile is saved under the best score's rule
+            gm.cheat_used_this_game = False
+            gm.board.grid[0][0] = 2048
+            gm.update_highscore()
+            self.assertEqual(gm.cfg["best_tiles"]["4"], 2048)
+            gm.cfg["best_tiles"]["4"] = 0
+            gm.cheat_used_this_game = True
+            gm.update_highscore()
+            self.assertEqual(gm.cfg["best_tiles"]["4"], 0)
+        finally:
+            gm.cfg["best_tiles"] = bt0
+            gm.cfg["active_profile"] = 3
+            gm.cheat_used_this_game = False
+            gm.new_game()
+            self.settle()
 
     def test_clean_hides_inside_the_next_move(self):
         self.set_board([[2, 512, 64, 4], [0, 32, 8, 16], [0, 8, 4, 4], [2, 0, 0, 0]])
