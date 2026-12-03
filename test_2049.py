@@ -853,14 +853,19 @@ class TestTipPhrases(unittest.TestCase):
 # ===========================================================================
 class TestEvilSpawn(unittest.TestCase):
     def test_evil_cell_picks_worst_for_player(self):
-        # the brain's one-move look (the browser's rule, and the desktop's
-        # without the engine); the engine looks deeper and may pick another
-        rows = [[4, 8, 16, 32], [2, 0, 0, 0], Z, Z]
-        real, g._engine = g._engine, None
+        # a board with a really bad cell: a 2 next to the 512 in the corner
+        # blocks the chain - the engine (4% worse than any other cell) and
+        # the brain both pick it. On near-equal boards they may differ, and
+        # either is fine (measured in the engine session, 4.12).
+        rows = [[64, 2, 8, 2], [128, 4, 4, 8], [256, 64, 0, 0], [512, 0, 0, 0]]
+        real = g._engine
         try:
-            for _ in range(25):
-                b = board(rows)
-                self.assertEqual(b._evil_cell([(1, 1), (3, 3)], 2), (3, 3))
+            for eng in (real, None):              # with the engine, then the brain
+                g._engine = eng
+                for _ in range(10):
+                    b = board(rows)
+                    self.assertEqual(b._evil_cell([(3, 1), (3, 2)], 2), (3, 1))
+                    self.assertEqual(b._evil_cell(b.empty_cells(), 2), (3, 1))
         finally:
             g._engine = real
 
