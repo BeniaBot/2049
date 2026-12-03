@@ -581,6 +581,78 @@ def place_of(i, n):
     return "middle"
 
 
+def _lines(n, d):
+    """The board's lines for move d, each from the wall the tiles slide to."""
+    out = []
+    for k in range(n):
+        if d == LEFT:
+            out.append([k * n + j for j in range(n)])
+        elif d == RIGHT:
+            out.append([k * n + j for j in range(n - 1, -1, -1)])
+        elif d == UP:
+            out.append([j * n + k for j in range(n)])
+        else:
+            out.append([j * n + k for j in range(n - 1, -1, -1)])
+    return out
+
+
+def merged_ranks(b, n, d):
+    """The ranks that merge in move d: two tiles of r -> one of r+1, each
+    listed once per merge."""
+    out = []
+    for line in _lines(n, d):
+        vals = [b[c] for c in line if b[c]]
+        i = 0
+        while i < len(vals):
+            if i + 1 < len(vals) and vals[i] == vals[i + 1]:
+                out.append(vals[i])
+                i += 2
+            else:
+                i += 1
+    return out
+
+
+def _corner_row_open(b, nb, n):
+    """The move b -> nb opens a hole next to the biggest tile's corner: a
+    line along the edge from that corner was full (but for its far end) and
+    no longer is, while the biggest tile stayed in the corner."""
+    mx = max(b)
+    for ci in corners(n):
+        if b[ci] == mx and nb[ci] == mx:
+            for line in edge_lines(ci, n):
+                near = line[:n - 1]
+                if all(b[j] for j in near) and not all(nb[j] for j in near):
+                    return True
+    return False
+
+
+def review_reason(b, n, d, good):
+    """Why the move `good` was better than `d` (the one played), in what a
+    player sees at a glance - or the plain fact that it was:
+      ("merge", r)  good merges two big tiles of rank r (32+, one of the top
+                    three ranks), d merges none of them
+      ("row", r)    d opens a hole beside the corner of the biggest tile (r),
+                    good does not
+      ("space", 0)  good leaves at least two more free cells
+      ("move", 0)   none of these
+    Measured (3.12.2026, 120 simulated games against a deep referee): where
+    the brain names a reason for a clear mistake, the referee's own best move
+    has the same reason 44 times in 46."""
+    mx = max(b)
+    big = max(5, mx - 2)
+    gm = [r for r in merged_ranks(b, n, good) if r >= big]
+    dm = [r for r in merged_ranks(b, n, d) if r >= big]
+    if gm and not dm:
+        return ("merge", max(gm))
+    gb, _ = move(b, n, good)
+    db, _ = move(b, n, d)
+    if _corner_row_open(b, db, n) and not _corner_row_open(b, gb, n):
+        return ("row", mx)
+    if gb.count(0) - db.count(0) >= 2:
+        return ("space", 0)
+    return ("move", 0)
+
+
 # ===========================================================================
 #  Spawn choices (hidden assists)
 # ===========================================================================
@@ -616,6 +688,60 @@ def best_spawn(b, n, ranks=(1, 2), cells=None, shortlist=8):
         if best is None or v > best[0]:
             best = (v, i, r)
     return best[1], best[2]
+
+
+def evil_cells(b, n, rank, cells=None):
+    """Where a new tile of `rank` hurts the player most (difficulty hard /
+    evil): the cells whose best one-move reply leaves the lowest value by the
+    brain's own evaluation - all of them, equally bad, for the game to pick
+    one at random (an evil tile must not look scripted).
+    Measured, 300 simulated games each (3.12.2026): at 30% of the tiles the
+    old rule (empties / pairs / corner after the reply) cost a player 10% of
+    the score, this one 20%; at 75% both about 30%."""
+    if cells is None:
+        cells = [i for i, x in enumerate(b) if x == 0]
+    lst = list(b)
+    worst, out = None, []
+    for i in cells:
+        lst[i] = rank
+        nb = tuple(lst)
+        reply = None
+        for d in DIRS:
+            mb, _ = move(nb, n, d)
+            if mb is nb:
+                continue
+            h = heuristic(mb, n)
+            if reply is None or h > reply:
+                reply = h
+        lst[i] = 0
+        if reply is None:
+            reply = -1e18        # no reply at all: the game ends
+        if worst is None or reply < worst:
+            worst, out = reply, [i]
+        elif reply == worst:
+            out.append(i)
+    return out
+
+
+def far_cells(b, n, cells=None):
+    """The empty cells as far as can be (in steps) from the biggest tile -
+    a new tile there never lands on the corner's row or the chain.
+    Measured, 300 simulated games each (3.12.2026): held all game, a human-
+    like player reached 512 in 76% of games (42% without), 1024 in 32% (4%).
+    'At the edge' - the assist this replaces - changed nothing (41%, 3%):
+    the edge is exactly where the corner's own row lies."""
+    if cells is None:
+        cells = [i for i, x in enumerate(b) if x == 0]
+    if not cells:
+        return []
+    mi = max(range(len(b)), key=lambda j: b[j])      # the first biggest, in reading order
+    r0, c0 = divmod(mi, n)
+
+    def dist(i):
+        r, c = divmod(i, n)
+        return abs(r - r0) + abs(c - c0)
+    far = max(dist(i) for i in cells)
+    return [i for i in cells if dist(i) == far]
 
 
 # ===========================================================================
@@ -748,9 +874,42 @@ COOLDOWN = {             # moves between two tips of the same key
     "tip_corner_goal": 20, "tip_good_escape": 10, "tip_good_freed": 6,
     "tip_good_corner": 20, "tip_good_record": 0, "tip_danger": 0,
     "tip_hint_order": 20, "tip_hint_dirs": 20,
+    "review": 10, "tip_good_precise": 30, "tip_two_join": 6, "tip_two_apart": 20,
+    "tip_corner_forced": 6, "tip_corner_back": 6, "tip_good_streak": 0, "tip_good_best": 0,
 }
 RECORD_RANK = 8          # praise new records from 256 up
-OFF_CORNER_MOVES = 4     # biggest tile out of a corner this long -> corner tip
+OFF_CORNER_MOVES = 2     # biggest tile out of a corner this long -> "you can get it back now"
+CORNER_QUIET = 4         # ...but not within this many moves of another corner tip
+# (were 4 and 8: 74% of the moves that missed a cheap way back were met with
+# silence - 3.12.2026, 120 simulated games against a deep referee; the price
+# of the way back, GOAL_REGRET, is what keeps the tip right, not the wait)
+# --- the move just played, looked at again (3.12.2026) ---------------------
+# "The last move cost you - X was better": the brain's own regret of the move,
+# in harm units, at least REVIEW_T. Calibrated on 120 simulated games (4
+# kinds of player) against a deep referee (engine2049): at 1.5, 91% of these
+# moves really were worse by half a unit or more (83% by a full unit), and
+# the brain's better move was the referee's best 88% of the time (95% within
+# a quarter unit) - sure enough to name it. ~1 per 100 moves for a decent
+# player, ~3 for a careless one.
+REVIEW_T = 1.5
+REVIEW_MAX = 6           # a game
+REVIEW_KEYS = ("tip_review_merge", "tip_review_row", "tip_review_space", "tip_review_move")
+# "A precise move": the move played was the best, and every other one was
+# worse by PRECISE_T or more (the referee agreed 99% of the time; ~0.8 per
+# 100 moves). Not when only two moves were possible.
+PRECISE_T = 2.0
+PRECISE_MAX = 3          # a game
+# Two equal top tiles (128+): every corner tip is silent then (they are
+# about ONE top tile), and joining them is the next job. Seen in the
+# simulated games: such a pair lived 12 moves on average, up to 120.
+TWO_RANK = 7
+TWO_APART_MOVES = 4      # apart this long -> "bring them together"
+JOIN_REGRET = 0.3        # "you can join them now": a move that does, at this price at most
+STREAK_EVERY = 100       # the biggest tile (64+) in its corner this many moves in a row
+# the keys whose text has several wordings (params["n"] = how many times this
+# key was said this session, so the words change from one time to the next)
+VARIED = ("tip_good_record", "tip_good_escape", "tip_good_freed", "tip_good_corner",
+          "tip_good_precise", "tip_good_streak", "tip_good_best") + REVIEW_KEYS
 # Corner tips name no move: the move itself is often a close call that a
 # much deeper search (tools/referee.js) decides differently. What the coach
 # is sure of is the SITUATION - so that is what they say, and only when:
@@ -849,8 +1008,10 @@ LATE_EVERY = 16
 # GAP 5 were too quiet.)
 GAP = 3
 HINT_MAX = 2             # 'big tiles side by side' / 'pick one direction': at most this often a game
-URGENT = ("tip_danger", "tip_trap", "tip_good_record")
+URGENT = ("tip_danger", "tip_trap", "tip_good_record", "tip_good_streak", "tip_good_best")
 URGENT_BOARD = ("tip_danger", "tip_trap")    # about the board on screen only
+CORNER_KEYS = ("tip_corner_lost", "tip_corner_made", "tip_corner_goal", "tip_corner_back",
+               "tip_corner_forced")
 
 
 class Coach:
@@ -860,6 +1021,11 @@ class Coach:
         self.games = 0               # games started this session
         self.gen_i = 0               # where the round of general tips goes on from
         self.taught = set()          # general tips said this session (PREREQ)
+        self.said = {}               # key -> times said this session (VARIED wordings)
+        # The biggest tile (rank) this player ever reached on this board size,
+        # or None if unknown. The game sets it from its saved settings before
+        # a game starts; a new record above it is praised as a first.
+        self.best_ever = None
         self.reset()
 
     def reset(self):
@@ -878,6 +1044,8 @@ class Coach:
         self.off_seen = None         # last move the top tile was seen out of a corner
         self.corner_moves = 0        # moves (top tile 32+) with it in a corner
         self.counted_moves = 0       # moves (top tile 32+) counted at all
+        self.streak = 0              # moves in a row with the top tile (64+) in a corner
+        self.two = 0                 # moves in a row with two equal top tiles (TWO_RANK+)
         self.current = None
 
     # ---- lifecycle ------------------------------------------------------
@@ -929,10 +1097,14 @@ class Coach:
         self.current = None
 
     def _ready(self, key):
-        key = "stuck" if key in STUCK_KEYS else key
+        key = "stuck" if key in STUCK_KEYS else "review" if key in REVIEW_KEYS else key
         last = self.last.get(key)
         if key in ("tip_hint_order", "tip_hint_dirs") and self.times.get(key, 0) >= HINT_MAX:
             return False                 # a habit tip: twice a game is enough
+        if key == "review" and self.times.get(key, 0) >= REVIEW_MAX:
+            return False
+        if key == "tip_good_precise" and self.times.get(key, 0) >= PRECISE_MAX:
+            return False
         cd = COOLDOWN.get(key, 5) << min(1, max(0, self.times.get(key, 0) - 1))
         if last is not None and self.move_no - last < cd:
             return False
@@ -954,8 +1126,12 @@ class Coach:
             return big_tiles_scattered(a.b, a.n)
         if k in ("tip_corner_lost", "tip_corner_made"):
             return not a.corner
-        if k == "tip_corner_goal":
+        if k in ("tip_corner_goal", "tip_corner_back", "tip_corner_forced"):
             return not a.corner and bool(self._ways_back(a))
+        if k == "tip_two_join":
+            return bool(self._joins(a))
+        if k == "tip_two_apart":
+            return self._two_apart(a)
         return True
 
     def _general_due(self, m):
@@ -1028,10 +1204,15 @@ class Coach:
         if k in STUCK_KEYS:
             rank = tip.params.get("value", 0).bit_length() - 1
             return any(a.b[c] == rank for c in a.problems)
-        if k == "tip_corner_goal":            # "you can get it back NOW"
+        if k in ("tip_corner_goal", "tip_corner_back", "tip_corner_forced"):   # "...NOW"
             return not a.corner and bool(self._ways_back(a))
-        # general tips, praise, and 'it left / was made outside the corner':
-        # about what happened - the lesson stays true even once it is fixed
+        if k == "tip_two_join":
+            return bool(self._joins(a))
+        if k == "tip_two_apart":
+            return self._two_apart(a)
+        # general tips, praise, a second look at a move, and 'it left / was
+        # made outside the corner': about what happened - the lesson stays
+        # true even once it is fixed
         return True
 
     @staticmethod
@@ -1043,15 +1224,39 @@ class Coach:
         return [x for x in a.values if a.brings_max_to_corner(x)
                 and x not in a.deadly and a.regret(x) <= GOAL_REGRET]
 
+    @staticmethod
+    def _top_pair(a):
+        """The cells of two equal top tiles (TWO_RANK+), or None."""
+        if a.max_rank < TWO_RANK or a.b.count(a.max_rank) != 2:
+            return None
+        return [i for i, v in enumerate(a.b) if v == a.max_rank]
+
+    @staticmethod
+    def _joins(a):
+        """Moves that join the two top tiles, at a fair price."""
+        if Coach._top_pair(a) is None:
+            return []
+        return [x for x in a.values if a.max_rank in merged_ranks(a.b, a.n, x)
+                and x not in a.deadly and a.regret(x) <= JOIN_REGRET]
+
+    @staticmethod
+    def _two_apart(a):
+        """Two top tiles that no move can join yet."""
+        return Coach._top_pair(a) is not None and \
+            not any(a.max_rank in merged_ranks(a.b, a.n, x) for x in a.values)
+
     # ---- the per-move step ---------------------------------------------
-    def on_move(self, d, moved, a, cheated=False, steps=1, dirs=None):
+    def on_move(self, d, moved, a, cheated=False, steps=1, dirs=None, record_score=False):
         """d: direction played on self.prev; moved: {from_cell: (to_cell,
         merged)} for every tile of that move; a: analysis after the spawn.
         A burst of moves too fast to analyse one by one arrives as ONE call:
         steps = how many moves, dirs = their directions, moved = the tiles'
         paths through all of them (compose_moves). Everything about the
         board works the same; only the tips about one particular move (the
-        corner just lost or a tile made outside it) need steps == 1.
+        corner just lost or a tile made outside it, a second look at the
+        move, a precise move) need steps == 1.
+        record_score: the game's word that the score just passed the
+        player's best (once a game, not in the first game ever).
         Returns the tip to show now (may be the same object as before)."""
         p = self.prev
         self.move_no += steps
@@ -1135,16 +1340,26 @@ class Coach:
             # right (review rounds 3+4: 'left the corner' was right 65 of 71
             # times with one top tile, 4 of 8 with two) - so only then. A
             # tile just MADE from two is one tile: that case stays.
+            one_top = p.b.count(p.max_rank) == 1
             keep = [x for x in p.values if x != d and p.keeps_corner(x)]
-            if key == "tip_corner_lost" and p.b.count(p.max_rank) != 1:
+            if key == "tip_corner_lost" and not one_top:
                 keep = []
-            if keep and self._ready(key) and \
-                    (max(p.values[x] for x in keep) - p.values[d]) / p.unit >= LOST_MARGIN:
-                cands.append(Tip(key, PRIO_CORNER, m,
-                                 {"value": 1 << a.max_rank}, max_moves=6))
+            back = bool(self._ways_back(a))
+            if keep and (max(p.values[x] for x in keep) - p.values[d]) / p.unit >= LOST_MARGIN:
+                if key == "tip_corner_lost" and back:
+                    key = "tip_corner_back"      # ...and one move brings it back right now
+                if self._ready(key):
+                    cands.append(Tip(key, PRIO_CORNER, m,
+                                     {"value": 1 << a.max_rank}, max_moves=6))
+            elif key == "tip_corner_lost" and one_top and back and not cheated \
+                    and not any(p.keeps_corner(x) for x in p.values) \
+                    and self._ready("tip_corner_forced"):
+                # no move could keep it (forced out): no blame - just the way back
+                cands.append(Tip("tip_corner_forced", PRIO_CORNER, m,
+                                 {"value": 1 << a.max_rank}, max_moves=2, kind="info"))
         elif not a.corner and a.max_rank >= GOAL_RANK \
                 and self.off_corner >= OFF_CORNER_MOVES \
-                and (self.corner_told is None or m - self.corner_told > 8) \
+                and (self.corner_told is None or m - self.corner_told > CORNER_QUIET) \
                 and self._ready("tip_corner_goal"):
             # out of a corner for a while, and right now one move brings it
             # back at a fair price: the moment to say so
@@ -1158,6 +1373,40 @@ class Coach:
             cands.append(Tip("tip_good_corner", PRIO_PRAISE, m,
                              {"value": 1 << a.max_rank}, max_moves=2,
                              kind="praise", max_secs=3.5))
+        corner_spoke = any(t.key in CORNER_KEYS for t in cands)
+
+        # -- the move just played, looked at again: a clear mistake gets the
+        #    better move and why; the one move that was clearly right, praise.
+        #    Not in danger (the warnings speak there), not when a corner tip
+        #    already says what went wrong with this move.
+        looked = p is not None and steps == 1 and d in p.values and not cheated \
+            and p.max_rank >= 6 and len(p.values) >= 2 and not p.deadly \
+            and p.survival >= DANGER_ENTER and not corner_spoke
+        if looked and p.best != d and p.regret(d) >= REVIEW_T and self._ready("review"):
+            why, r = review_reason(p.b, p.n, d, p.best)
+            params = {"dir": p.best}
+            if why == "merge":
+                params["value"] = 1 << r
+            elif why == "row":
+                params["big"] = 1 << r
+            cands.append(Tip("tip_review_" + why, PRIO_HINT, m, params, max_moves=3,
+                             kind="info", max_secs=6.0))
+        elif looked and d == p.best and len(p.values) >= 3 and self._ready("tip_good_precise"):
+            second = max(v for x, v in p.values.items() if x != d)
+            if (p.values[d] - second) / p.unit >= PRECISE_T:
+                cands.append(Tip("tip_good_precise", PRIO_PRAISE, m, max_moves=2,
+                                 kind="praise", max_secs=3.5))
+
+        # -- two equal top tiles: joining them is the job now --------------------
+        self.two = self.two + steps if self._top_pair(a) is not None else 0
+        if self.two >= 2 and not self.danger and not a.deadly \
+                and self._ready("tip_two_join") and self._joins(a):
+            cands.append(Tip("tip_two_join", PRIO_HINT, m, {"value": 1 << a.max_rank},
+                             max_moves=2, kind="info", max_secs=6.0))
+        elif self.two >= TWO_APART_MOVES and not self.danger and not a.deadly \
+                and self._ready("tip_two_apart") and self._two_apart(a):
+            cands.append(Tip("tip_two_apart", PRIO_HINT, m, {"value": 1 << a.max_rank},
+                             max_moves=4, kind="info", max_secs=6.0))
 
         # -- a general tip, when the board shows exactly what it is about:
         #    big tiles spread out (not a passing moment of a merge), and the
@@ -1195,10 +1444,28 @@ class Coach:
                 and not a.deadly and self._ready("tip_good_freed"):
             cands.append(Tip("tip_good_freed", PRIO_PRAISE, m,
                              max_moves=2, kind="praise", max_secs=3.5))
-        if p is not None and a.max_rank > p.max_rank \
-                and a.max_rank >= RECORD_RANK and not cheated:
-            cands.append(Tip("tip_good_record", PRIO_PRAISE, m,
-                             {"value": 1 << a.max_rank}, max_moves=2,
+        if p is not None and a.max_rank > p.max_rank and not cheated:
+            # first: above anything this player ever reached on this board size
+            first = self.best_ever is not None and a.max_rank > self.best_ever
+            if first:
+                self.best_ever = a.max_rank
+            if a.max_rank >= RECORD_RANK:
+                cands.append(Tip("tip_good_record", PRIO_PRAISE, m,
+                                 {"value": 1 << a.max_rank, "first": first}, max_moves=2,
+                                 kind="praise", max_secs=3.5))
+        if a.corner and a.max_rank >= 6:
+            before = self.streak
+            self.streak += steps
+            if not cheated and self.streak // STREAK_EVERY > before // STREAK_EVERY \
+                    and self._ready("tip_good_streak"):
+                cands.append(Tip("tip_good_streak", PRIO_PRAISE, m,
+                                 {"moves": self.streak // STREAK_EVERY * STREAK_EVERY,
+                                  "value": 1 << a.max_rank},
+                                 max_moves=2, kind="praise", max_secs=3.5))
+        else:
+            self.streak = 0
+        if record_score and not cheated and self._ready("tip_good_best"):
+            cands.append(Tip("tip_good_best", PRIO_PRAISE, m, max_moves=2,
                              kind="praise", max_secs=3.5))
 
         # -- choose ----------------------------------------------------------------
@@ -1215,7 +1482,11 @@ class Coach:
                 if not (cur is not None and cur.key == top.key
                         and cur.params == top.params):
                     cur = top
-                    k = "stuck" if top.key in STUCK_KEYS else top.key
+                    k = "stuck" if top.key in STUCK_KEYS else \
+                        "review" if top.key in REVIEW_KEYS else top.key
+                    if top.key in VARIED:        # which of its wordings: the next one
+                        top.params["n"] = self.said.get(top.key, 0)
+                        self.said[top.key] = top.params["n"] + 1
                     self.last[k] = m
                     if top.key in OPEN_TIPS:     # (said: once it is shown)
                         self.last["tip_early"] = m
@@ -1226,8 +1497,7 @@ class Coach:
                         self.last_any = m
                     if top.key in STUCK_KEYS:
                         self.track[top.track]["told"] = True
-                    if top.key in ("tip_corner_lost", "tip_corner_made",
-                                   "tip_corner_goal"):
+                    if top.key in CORNER_KEYS:
                         self.corner_told = m
         self.current = cur
         self.prev = a
