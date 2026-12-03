@@ -74,6 +74,7 @@
   /* ---------- board ---------- */
   .boardwrap{position:relative;margin:0 auto;width:100%;
     max-width:min(100%, calc(100dvh - 300px));min-width:min(100%,260px);}
+  .has-note .boardwrap{max-width:min(100%, calc(100dvh - 362px));}   /* room for the web-version strip: no scroll */
   #board{position:relative;background:var(--board);border-radius:var(--r-lg);
     padding:var(--gap);direction:ltr;touch-action:none;aspect-ratio:1/1;
     box-shadow:0 10px 30px rgba(120,100,80,.18),inset 0 0 0 1px rgba(255,255,255,.06);}
@@ -177,6 +178,24 @@
     border:1px solid rgba(160,135,110,.28);padding:10px;border-radius:var(--r-sm);font-size:13px;font-weight:600;
     color:var(--ink);}
   .ghbtn:hover{background:#eadfcf;}
+  /* the web is the lighter version: said plainly, with the way to the full one */
+  .webnote{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 8px 8px 12px;
+    background:#fbf1d4;border:1.5px solid #e4bc54;border-radius:var(--r-md);font-size:13.5px;
+    font-weight:500;line-height:1.35;color:var(--ink);box-shadow:var(--shadow);
+    position:relative;z-index:6;}   /* above the hidden corner zones (z 5): its link and X must take a tap */
+  [dir="rtl"] .webnote{padding:8px 12px 8px 8px;}
+  .webnote .pc{flex:none;width:20px;height:20px;color:#b3861a;}
+  .webnote .msg{flex:1;min-width:0;text-wrap:pretty;}
+  .webnote .dl{flex:none;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;
+    font-size:13px;padding:6px 12px;border-radius:var(--r-sm);}
+  .webnote .x{flex:none;width:28px;height:28px;display:grid;place-items:center;border:0;background:none;
+    color:var(--muted);border-radius:50%;cursor:pointer;padding:0;}
+  .webnote .x:hover{background:rgba(0,0,0,.06);} .webnote .x svg{width:14px;height:14px;}
+  .fullcard{background:#fbf1d4;border:1.5px solid #e4bc54;border-radius:var(--r-lg);padding:14px 16px;
+    margin-top:18px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;}
+  .fullcard .ft{font-size:15px;font-weight:700;grid-column:1;}
+  .fullcard .fx{font-size:13px;color:var(--ink);opacity:.85;grid-column:1;line-height:1.4;text-wrap:pretty;}
+  .fullcard .fdl{grid-column:2;grid-row:1 / span 2;text-decoration:none;}
   .byline{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;
     color:var(--muted);margin-top:12px;}
   .byline a{color:var(--accent);text-decoration:none;font-weight:700;}
@@ -285,6 +304,9 @@ he: {
   win_mode:"מצב ניצחון", infinite:"אינסופי", target:"עצירה ב-2048", show_tips:"הצג עצות",
   resume_game:"המשך תמיד משחק שמור", sec_game:"משחק", sec_display:"תצוגה וצליל",
   reset_settings:"איפוס הגדרות", reset_score:"איפוס שיא",
+  web_note:"זו גרסה מצומצמת. הדברים המגניבים באמת - בתוכנה למחשב", web_note_close:"סגירה",
+  web_full_title:"התוכנה המלאה למחשב", download:"להורדה",
+  web_full_text:"באתר יש רק חלק מהמשחק. בתוכנה, בהתקנה או בגרסה הניידת, יש הרבה יותר.",
   reset_settings_q:"לאפס את כל ההגדרות לברירת המחדל?", reset_score_q:"לאפס את השיא של לוח {n}?",
   puzzles:"חידות", puzzle_n:"חידה {i} מתוך {n}", puzzle_goal:"הגיעו ל-{t} ב-{k} מהלכים", moves_left:"נשארו {k} מהלכים", move_left:"נשאר מהלך אחד", puzzle_rule:"בחידה לא נופלים אריחים חדשים", puzzle_solved:"פתרתם!", puzzle_failed:"לא הפעם", next:"הבאה", prev:"הקודמת", retry:"שוב", hint:"רמז", hint_move:"המהלך הבא: {d}", hint_restart:"התחילו מחדש - הדרך הזאת לא תצליח", level_easy:"קלה", level_mid:"בינונית", level_hard:"קשה", solved_mark:"פתורה",
   yes:"כן", no:"לא", done_reset:"אופס בהצלחה",
@@ -373,6 +395,9 @@ en: {
   win_mode:"Win mode", infinite:"Infinite", target:"Stop at 2048", show_tips:"Show tips",
   resume_game:"Always continue the saved game", sec_game:"Game", sec_display:"Display & sound",
   reset_settings:"Reset settings", reset_score:"Reset best",
+  web_note:"This is a lighter version. The really cool stuff is in the desktop app", web_note_close:"Close",
+  web_full_title:"The full desktop app", download:"Download",
+  web_full_text:"The website has only part of the game. The app, installed or portable, has much more.",
   reset_settings_q:"Reset all settings to default?", reset_score_q:"Reset your {n} best?",
   puzzles:"Puzzles", puzzle_n:"Puzzle {i} of {n}", puzzle_goal:"Make {t} in {k} moves", moves_left:"{k} moves left", move_left:"1 move left", puzzle_rule:"No new tiles appear in a puzzle", puzzle_solved:"Solved!", puzzle_failed:"Not this time", next:"Next", prev:"Previous", retry:"Retry", hint:"Hint", hint_move:"Next move: {d}", hint_restart:"Start over - this way will not work", level_easy:"easy", level_mid:"medium", level_hard:"hard", solved_mark:"solved",
   yes:"Yes", no:"No", done_reset:"Reset done",
@@ -504,6 +529,7 @@ function defaultCfg(){
     puzzles_solved:[], puzzle_at:0,
     sound:true,
     infinite:true, show_tips:true, resume_game:true, persist_cheats:false, count_cheats_in_best:false, difficulty:"normal",
+    web_note_closed:false,         // the "lighter web version" strip, until closed
     profiles:[{map:{}},{map:{force_4:"Shift"}},{map:{clean_stuck:"Shift",undo:"Control"}},
       {map:{force_4:"Shift",clean_stuck:"c",undo:"z",spawn_corner:"Alt",smart_spawn:"x", ...LIVE_DEFAULT_KEYS}}]};
 }
@@ -552,7 +578,7 @@ function sanitize(c){
   const d = defaultCfg(), ok = (k, f) => { if(!f(c[k])) c[k] = d[k]; };
   ok("grid_size", v => [4,5,6].includes(v)); ok("language", v => v in STRINGS);
   ok("difficulty", v => v in DIFFICULTY_EVIL_P);
-  ["sound","infinite","show_tips","resume_game","persist_cheats","count_cheats_in_best"].forEach(k => ok(k, v => typeof v==="boolean"));
+  ["sound","infinite","show_tips","resume_game","persist_cheats","count_cheats_in_best","web_note_closed"].forEach(k => ok(k, v => typeof v==="boolean"));
   const hs = c.highscores && typeof c.highscores==="object" ? c.highscores : {};
   c.highscores = {}; for(const n of [4,5,6]) c.highscores[n] = isScore(hs[n]) ? hs[n] : 0;
   const bt = c.best_tiles && typeof c.best_tiles==="object" ? c.best_tiles : {};
@@ -1182,7 +1208,11 @@ class Game{
   }
   renderGame(){
     const L=k=>this.L(k), b=this.board, n=b.size, ov=this.overlayKind();
-    let h=`<div class="screen game">
+    let h=`<div class="screen game${this.cfg.web_note_closed?"":" has-note"}">${this.cfg.web_note_closed?"":`<div class="webnote" id="webnote">
+        <svg class="pc" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="msg">${L("web_note")}</span>
+        <a class="dl" href="https://github.com/BeniaBot/2049/releases/latest" target="_blank" rel="noopener">${L("download")}</a>
+        <button class="x" id="webnoteX" aria-label="${L("web_note_close")}" title="${L("web_note_close")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>`}
       <div class="top"><div class="brand"><div class="title">2049</div></div>
         <div class="scores"><div class="scorebox" id="scorebox"><div class="lbl">${L("score")}</div><div class="val" id="sval">${b.score}</div></div>
         <div class="scorebox"><div class="lbl">${L("best")}</div><div class="val" id="bval">${Math.max(this.best(),b.score)}</div></div></div></div>
@@ -1208,6 +1238,8 @@ class Game{
     $("sndIcon").onclick=()=>{ this.cfg.sound=!this.cfg.sound; saveCfg(this.cfg); this.render(); };
     $("modeIcon").onclick=()=>{ this.cfg.infinite=!this.cfg.infinite; saveCfg(this.cfg); if(this.cfg.infinite) this.keepGoing=true; this.render(); };
     if($("ovNew")) $("ovNew").onclick=()=>this.newGame();
+    if($("webnoteX")) $("webnoteX").onclick=()=>{ this.cfg.web_note_closed=true; saveCfg(this.cfg); $("webnote").remove();
+      document.querySelector(".screen.game")?.classList.remove("has-note"); this.layoutTiles(); };
     if($("ovKeep")) $("ovKeep").onclick=()=>{ this.keepGoing=true; this.saveGame(); this.render(); };
     if(IS_TOUCH) this.bindTouchZones();
     this.layoutTiles(); this.renderTip(); this.showArmedDot(); this.fitScores();
@@ -1319,6 +1351,8 @@ class Game{
     h+=`<button class="prefrow" id="toPrefs"><span class="lbl">${L("preferences")}</span><span class="hint">${L("prefs_hint")}</span>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="resetrow"><button id="rSettings">${L("reset_settings")}</button><button id="rScore">${L("reset_score")}</button></div>
+      <div class="fullcard"><div class="ft">${L("web_full_title")}</div><div class="fx">${L("web_full_text")}</div>
+        <a class="btn accent fdl" href="https://github.com/BeniaBot/2049/releases/latest" target="_blank" rel="noopener">${L("download")}</a></div>
       <div class="aboutcard"><a class="ghbtn" href="https://github.com/BeniaBot/2049" target="_blank" rel="noopener">${L("visit_github")}</a>
         <div class="byline">${L("opened_by")} <img src="avatar.png" alt=""><a href="https://github.com/BeniaBot" target="_blank" rel="noopener">BeniaBot</a></div></div>
       <div class="ver">v${APP_VERSION}</div></div>`;
