@@ -118,6 +118,44 @@
   .tip .arrow{font-weight:700;unicode-bidi:isolate;}
   .tip>span:last-child{text-wrap:pretty;}   /* no lone word on a tip's last line */
   @keyframes tipin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  /* tip animations (= desktop _tip_started): at most 600 ms, never over a
+     number, never in the way of a move; reduced motion = the frame only */
+  .tip.warn{animation:tipin .18s ease,tipshake .42s ease .02s;}
+  @keyframes tipshake{20%{translate:3px}40%{translate:-3px}60%{translate:2px}80%{translate:-1px}}
+  .tip.praise .badge{animation:badgepop .32s ease .05s;}
+  @keyframes badgepop{50%{scale:1.28}}
+  .tip.gold .badge{animation:bulb .5s ease .05s;}
+  @keyframes bulb{50%{box-shadow:0 0 0 5px rgba(255,226,140,.95)}}
+  .tip.still,.tip.still .badge{animation:none;}
+  .tip.out{animation:tipout .15s ease forwards;}
+  @keyframes tipout{to{opacity:0}}
+  #fx{position:absolute;inset:var(--gap);pointer-events:none;z-index:4;}
+  #fx .at{position:absolute;left:0;top:0;}
+  #fx .mark{position:absolute;inset:-5px;border:3px solid var(--mc);border-radius:calc(var(--r-sm) + 4px);}
+  #fx .mark.pulse{animation:markpulse .6s ease-in-out 2;}
+  @keyframes markpulse{50%{scale:1.045}}
+  #fx .ring{position:absolute;inset:-3px;border:4px solid var(--rc);border-radius:calc(var(--r-sm) + 4px);
+    box-shadow:inset 0 0 0 2px #fff;opacity:0;animation:ring .6s ease-out forwards;}
+  #fx .ring.small{animation-name:ringsmall;}
+  @keyframes ring{0%{opacity:.95;scale:1}100%{opacity:0;scale:1.42}}
+  @keyframes ringsmall{0%{opacity:.9;scale:1}100%{opacity:0;scale:1.2}}
+  #fx .halo{position:absolute;inset:-8px;border-radius:calc(var(--r-sm) + 8px);
+    box-shadow:0 0 0 6px rgba(255,226,140,.9),0 0 18px 6px rgba(255,214,110,.6);opacity:0;animation:halo .6s ease forwards;}
+  @keyframes halo{50%{opacity:1}100%{opacity:0}}
+  #fx .pt{position:absolute;width:var(--sz);height:var(--sz);margin:calc(var(--sz) / -2);border-radius:50%;
+    background:var(--pc);animation:pt .6s cubic-bezier(.2,.7,.3,1) forwards;}
+  @keyframes pt{0%{translate:0 0;scale:1;opacity:1}55%{opacity:1}100%{translate:var(--dx) var(--dy);scale:.4;opacity:0}}
+  .edgefx{position:absolute;background:var(--accent);border-radius:3px;pointer-events:none;opacity:0;
+    animation:edgefx .6s ease forwards;z-index:4;}
+  .edgefx.left{left:-9px;top:14px;bottom:14px;width:5px;} .edgefx.right{right:-9px;top:14px;bottom:14px;width:5px;}
+  .edgefx.up{top:-9px;left:14px;right:14px;height:5px;} .edgefx.down{bottom:-9px;left:14px;right:14px;height:5px;}
+  @keyframes edgefx{50%{opacity:.85}100%{opacity:0}}
+  .checkfx{position:absolute;top:9px;width:26px;height:26px;border-radius:50%;background:#3c984a;
+    display:grid;place-items:center;pointer-events:none;z-index:4;opacity:0;animation:checkfx .6s ease forwards;}
+  .checkfx svg{width:16px;height:16px;}
+  @keyframes checkfx{0%{opacity:0;scale:.6}30%{opacity:1;scale:1.1}60%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+  .scorebox.flash{animation:bestflash .6s ease;}
+  @keyframes bestflash{50%{box-shadow:0 0 0 3px var(--accent),0 0 0 8px rgba(255,220,150,.85)}}
   /* game over: a strip under the board - never over it */
   .overstrip{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;
     background:var(--btn);color:var(--light);border-radius:var(--r-md);padding:8px 8px 8px 16px;
@@ -269,6 +307,7 @@
   @media (max-height:640px){ .toolbar{margin:10px 0 10px;} .tiparea{min-height:50px;} }
   @media (prefers-reduced-motion:reduce){
     .tile,.tile.ghost{transition:none;} .tile .in,.overlay,.tip,.scorebox .plus{animation:none !important;}
+    .tip .badge,#fx *,.edgefx,.checkfx,.scorebox.flash{animation:none !important;}
   }
 </style>
 </head>
@@ -291,6 +330,7 @@ const TIP_ICONS = {
 };
 const APP_VERSION = "1.2.0";
 const B = window.Brain2049;
+const REDUCED_MOTION=()=>!!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 const STRINGS = {
 he: {
@@ -1285,11 +1325,13 @@ class Game{
     for(let r=0;r<n;r++) for(let c=0;c<n;c++){ const v=this.board.grid[r][c]; if(!v) continue;
       tiles.appendChild(this.tileEl(v,r,c,g,isFresh(r,c)?"new":isMerged(r,c)?"merged":"")); }
     this.fresh=null; this.merged=null;
+    if(this.tipDrawn) this.markTip(this.tipDrawn);
   }
   animateSlide(anims){
     if(!this.playing()) return;
     const tiles=document.getElementById("tiles"), g=this.geometry(); if(!tiles||!g) return;
     tiles.innerHTML=""; const els=[];
+    this.markTip(null);
     for(const a of anims){ const t=this.tileEl(a.value,a.from[0],a.from[1],g,a.ghost?"ghost":""); tiles.appendChild(t); els.push([t,a]); }
     void tiles.offsetHeight;                 // start the CSS transitions
     for(const [t,a] of els){
@@ -1313,11 +1355,89 @@ class Game{
     const el=document.getElementById("tiparea"); if(!el) return;
     const t=this.tip;
     const ov=this.overlayKind();
-    if(ov==="over"){ this.renderOverStrip(el); return; }
-    if(!t || !this.cfg.show_tips || ov){ el.innerHTML=""; return; }
-    const tone=t.kind==="praise"?"praise":(t.kind==="info"||t.key==="tip_corner_goal")?"gold":"warn";
-    el.innerHTML=`<div class="tip ${tone}"><span class="badge">${TIP_ICONS[tone]}</span><span>${this.tipText(t)}</span></div>`;
+    if(ov==="over"){ this.tipDrawn=null; this.markTip(null); this.renderOverStrip(el); return; }
+    const shown=(t && this.cfg.show_tips && !ov)?t:null;
+    if(!shown){
+      const old=el.querySelector(".tip");
+      if(old && !ov && this.tipDrawn && !REDUCED_MOTION()){      // it fades out
+        old.classList.add("out"); setTimeout(()=>{ if(!this.tipDrawn) old.remove(); },160);
+      } else el.innerHTML="";
+      this.tipDrawn=null; this.markTip(null); return;
+    }
+    const fresh=shown!==this.tipDrawn; this.tipDrawn=shown;
+    if(!fresh && el.querySelector(".tip:not(.out)")){ this.markTip(shown); return; }   // already up
+    const tone=this.tipTone(shown);
+    el.innerHTML=`<div class="tip ${tone}${fresh?"":" still"}"><span class="badge">${TIP_ICONS[tone]}</span><span>${this.tipText(shown)}</span></div>`;
+    if(fresh) this.tipStarted(shown); else this.markTip(shown);
     if(t!==this.tipTold){ this.tipTold=t; this.coach.shown(t); }   // seen: only that counts as said
+  }
+  tipTone(t){ return t.kind==="praise"?"praise":(t.kind==="info"||t.key==="tip_corner_goal")?"gold":"warn"; }
+  cellsOf(v){ const g=this.board.grid, n=this.board.size, out=[];
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(g[r][c]===v) out.push([r,c]); return out; }
+  cellsFor(t){                      // the tiles a tip is about (= desktop _cells_for)
+    const p=t.params, n=this.board.size;
+    if(t.track!==null && t.track!==undefined && t.track>=0 && t.track<n*n) return [[Math.floor(t.track/n),t.track%n]];
+    if(t.key==="tip_two_join"||t.key==="tip_two_apart") return this.cellsOf(p.value!==undefined?p.value:this.board.maxTile()).slice(0,2);
+    if(["tip_corner_back","tip_corner_forced","tip_corner_goal","tip_corner_lost"].includes(t.key))
+      return this.cellsOf(this.board.maxTile()).slice(0,1);
+    return [];
+  }
+  fxLayer(){
+    let fx=document.getElementById("fx"); if(fx) return fx;
+    const b=document.getElementById("board"); if(!b) return null;
+    fx=document.createElement("div"); fx.id="fx"; b.appendChild(fx); return fx;
+  }
+  fxAt(r,c,g){ const d=document.createElement("div"); d.className="at";
+    d.style.width=d.style.height=g.cell+"px"; d.style.transform=g.at(r,c); return d; }
+  markTip(t,pulse){                 // a frame round the tiles the tip is about
+    const fx=document.getElementById("fx"); if(fx) fx.querySelectorAll(".at.m").forEach(m=>m.remove());
+    if(!t || !this.playing()) return;
+    const cells=this.cellsFor(t), g=cells.length&&this.geometry(), layer=g&&this.fxLayer(); if(!layer) return;
+    const col={praise:"#3c984a",gold:"#d19e1a",warn:"#ce4836"}[this.tipTone(t)];
+    for(const [r,c] of cells){ const a=this.fxAt(r,c,g); a.classList.add("m");
+      a.innerHTML=`<div class="mark${pulse&&!REDUCED_MOTION()?" pulse":""}" style="--mc:${col}"></div>`; layer.appendChild(a); }
+  }
+  tipStarted(t){
+    this.markTip(t,true);
+    if(REDUCED_MOTION()) return;
+    const g=this.geometry(), layer=this.fxLayer(), board=document.getElementById("board");
+    if(!g||!layer) return;
+    const p=t.params, k=t.key, top=this.board.maxTile(), gone=(el,ms=650)=>setTimeout(()=>el.remove(),ms);
+    if(p.dir!==undefined){           // an arrow: that side of the board flashes
+      const e=document.createElement("div"); e.className="edgefx "+B.DIR_NAMES[p.dir]; board.appendChild(e); gone(e); }
+    if(k==="tip_good_record"){       // a new biggest tile: graded by value, first vs again
+      const v=p.value!==undefined?p.value:top, first=p.prev!==undefined && p.prev<v;
+      const tier=v>=4096?4:v>=2048?3:v>=1024?2:1, at=this.cellsOf(v)[0];
+      if(at){
+        const a=this.fxAt(at[0],at[1],g); let h="";
+        if(first && tier>=2) h+=`<div class="halo"></div>`;
+        const rc=first&&tier>=2?"#e6a014":"#ed7c42";
+        h+=`<div class="ring${first?"":" small"}" style="--rc:${rc}"></div>`;
+        if(first && tier>=2) h+=`<div class="ring" style="--rc:${rc};animation-delay:.12s;animation-duration:.48s"></div>`;
+        if(first && tier>=3){
+          const cs=["#edc22e","#f65e3b","#ed7c42","#fff"], cnt=tier===3?14:24, far=tier===3?70:95;
+          for(let i=0;i<cnt;i++){ const ang=2*Math.PI*i/cnt+(Math.random()-.5)*.4, d=g.cell/2+40+Math.random()*(far-40);
+            h+=`<div class="pt" style="left:50%;top:50%;--sz:${(9+Math.random()*4).toFixed(1)}px;--pc:${cs[i%4]};--dx:${(Math.cos(ang)*d).toFixed(1)}px;--dy:${(Math.sin(ang)*d).toFixed(1)}px"></div>`; }
+        }
+        a.innerHTML=h; layer.appendChild(a); gone(a,700);
+      }
+      const ch={0:[[784,988],.11,.08],1:[[659,784],.14,.1],2:[[523,659,784],.18,.11],
+                3:[[523,659,784,1047],.26,.12],4:[[392,523,659,784,1047],.34,.13]}[first?tier:0];
+      this.tone(...ch);
+    } else if(k==="tip_good_best"){  // a new best score: the BEST box lights up
+      const bx=document.getElementById("bval")?.parentElement;
+      if(bx){ bx.classList.remove("flash"); void bx.offsetWidth; bx.classList.add("flash"); setTimeout(()=>bx.classList.remove("flash"),650); }
+    } else if(k==="tip_good_streak"){ // a long stay in the corner: a spark at the corner tile
+      const at=this.cellsOf(top)[0], n=this.board.size;
+      if(at){ const a=this.fxAt(at[0],at[1],g), x=at[1]===n-1?"100%":"0", y=at[0]===n-1?"100%":"0"; let h="";
+        for(let i=0;i<6;i++){ const ang=Math.PI/3*i;
+          h+=`<div class="pt" style="left:${x};top:${y};--sz:5px;--pc:#ffeca8;--dx:${(Math.cos(ang)*16).toFixed(1)}px;--dy:${(Math.sin(ang)*16).toFixed(1)}px"></div>`; }
+        a.innerHTML=h; layer.appendChild(a); gone(a); }
+    } else if(k==="tip_good_precise"){ // exactly the right move: a small check, in and out
+      const e=document.createElement("div"); e.className="checkfx"; e.style[this.isRTL()?"left":"right"]="9px";
+      e.innerHTML=`<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      board.appendChild(e); gone(e);
+    }
   }
   renderOverStrip(el){
     // game over (lost): a strip under the board where the tip goes - the board
