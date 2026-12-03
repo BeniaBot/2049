@@ -166,6 +166,7 @@ STRINGS = {
         "keep_going":"\u05d4\u05de\u05e9\u05da  \u2022  \u05de\u05e9\u05d7\u05e7 \u05d7\u05d3\u05e9",
         "game_over":"\u05d4\u05de\u05e9\u05d7\u05e7 \u05e0\u05d2\u05de\u05e8",
         "press_new":"\u05dc\u05d7\u05e5 Enter \u05dc\u05de\u05e9\u05d7\u05e7 \u05d7\u05d3\u05e9",
+        "over_best":"שיא חדש: {score}", "over_tile":"לראשונה: {tile}",
         "tips":"\u05d8\u05d9\u05e4: \u05d4\u05e9\u05ea\u05de\u05e9 \u05d1-\u2190 \u2191 \u2192 \u2193 \u05dc\u05de\u05e9\u05d7\u05e7!",
         "grid_size":"\u05d2\u05d5\u05d3\u05dc \u05dc\u05d5\u05d7", "language":"\u05e9\u05e4\u05d4",
         "difficulty":"\u05e8\u05de\u05ea \u05e7\u05d5\u05e9\u05d9",
@@ -385,6 +386,7 @@ STRINGS = {
         "back":"Back",
         "you_win":"You reached 2048!", "keep_going":"Keep going  \u2022  New game",
         "game_over":"Game over", "press_new":"Press Enter for new game",
+        "over_best":"New best: {score}", "over_tile":"Your first {tile}!",
         "tips":"Tips: use \u2190 \u2191 \u2192 \u2193 to play!",
         "grid_size":"Grid size", "language":"Language", "game_mode":"Game mode",
         "difficulty":"Difficulty",
@@ -1728,6 +1730,7 @@ class Game:
         self._armed_clean = None       # (tag, cell) - removed on next move
         self._live_target = None       # the live-record assist, until made
         self._move_no = 0
+        self._records = {}             # what this game broke (the game-over strip says it)
         self._game_dirty = False
         self._game_saved_at = 0.0
         self._cfg_dirty = False
@@ -1940,6 +1943,7 @@ class Game:
         self._armed_clean = None
         self._live_target = None
         self._move_no = 0
+        self._records = {}
         if s1: self.pop_tiles[(s1[0],s1[1])] = 1.0
         if s2: self.pop_tiles[(s2[0],s2[1])] = 1.0
         self._board_changed("new")
@@ -1970,6 +1974,9 @@ class Game:
         self.keep_going = bool(st.get("keep_going", False))
         self.cheat_used_this_game = bool(st.get("cheat_used", False))
         self._move_no = int(st.get("moves", 0))
+        rec = st.get("records")
+        self._records = {k: v for k, v in rec.items() if k in ("score", "tile") and isinstance(v, int)} \
+            if isinstance(rec, dict) else {}
         self._armed_clean = None
         self._live_target = None
         self._board_changed("new")
@@ -1983,7 +1990,8 @@ class Game:
                 return None
             return {"version": 1, "size": b.size, "grid": [row[:] for row in b.grid],
                     "score": b.score, "won": st["won"], "keep_going": st["keep_going"],
-                    "cheat_used": st["cheat_used_this_game"], "moves": st["_move_no"]}
+                    "cheat_used": st["cheat_used_this_game"], "moves": st["_move_no"],
+                    "records": dict(st.get("_records") or {})}
         if self.board is None or not self.board.can_move():
             return None                       # a finished game is not resumed
         return {"version": 1, "size": self.board.size,
@@ -1991,7 +1999,7 @@ class Game:
                 "score": self.board.score, "won": self.won,
                 "keep_going": self.keep_going,
                 "cheat_used": self.cheat_used_this_game,
-                "moves": self._move_no}
+                "moves": self._move_no, "records": dict(self._records)}
 
     def _save_game(self, force=False):
         """Mark the game for saving; the actual write happens at rest
@@ -2023,9 +2031,13 @@ class Game:
             return
         top = self.board.max_tile()
         if top > self.best_tile():
+            if top >= 256:                      # a first 256 and up is worth a line at the end
+                self._records["tile"] = top
             self.cfg.setdefault("best_tiles", {})[str(self.board.size)] = top
             self._cfg_dirty = True
         if self.board.score > self.best_score():
+            if self.best_score() > 0:           # the very first game is no record
+                self._records["score"] = self.board.score
             # written when the board is at rest (and on quit) - a safe write
             # on every record-breaking move used to cost a frame mid-slide
             self.cfg["highscores"][str(self.board.size)] = self.board.score
@@ -2535,7 +2547,7 @@ class Game:
             self._overlay(L("you_win"), [("keep", L("keep_playing")),
                                          ("new", L("new_game"))])
         elif overlay == "over":
-            self._overlay(L("game_over"), [("new", L("new_game"))])
+            self._over_strip()
 
         # --- Bottom row: functional icons (left) + tip (right) ---
         self._draw_bottom_bar()
@@ -2777,7 +2789,7 @@ class Game:
 
     # ---- puzzles: a fixed board, no new tiles, one solution (puzzles2049.py) ----
     _STASH = ("board", "history", "won", "keep_going", "cheat_used_this_game", "_move_no",
-              "_armed_clean", "_tip")
+              "_armed_clean", "_tip", "_records")
 
     def enter_puzzles(self):
         self._finish_now()
@@ -2987,6 +2999,39 @@ class Game:
         if buttons[0][0] == "new":
             hint = self.f_tiny.render(self.shape(self.L("press_new")), True, BOARD_BG)
             self.screen.blit(hint, (cx - hint.get_width()/2/self.SS, cy+62))
+
+    def _over_strip(self):
+        """Game over (lost): a strip under the board, where the tip goes - the
+        board stays in full view, so the last moves can be looked over.
+        "New game" is a real button; Enter does the same."""
+        L = self.L
+        bx0, by0, board_px, _, _ = self.board_geometry()
+        rtl = self.is_rtl()
+        bx, by, bw, bh = bx0, by0 + board_px + 8, board_px, 50
+        card = pygame.Rect(bx, by, bw, bh)
+        self.screen.card(BTN_BG, card, radius=12, shadow=True)
+        lbl = L("new_game")
+        btn_w = self.f_small.size(lbl)[0] / self.SS + 36
+        btn_x = bx + 8 if rtl else bx + bw - 8 - btn_w
+        b = Button((btn_x, by + 7, btn_w, bh - 14), lbl, self.f_small, base=ACCENT, text_col=TEXT_LIGHT)
+        b.draw(self.screen)
+        self.overlay_buttons["new"] = b
+        rec = getattr(self, "_records", {}) or {}
+        parts = []
+        if rec.get("score"):
+            parts.append(L("over_best").format(score="{:,}".format(rec["score"])))
+        if rec.get("tile"):
+            parts.append(L("over_tile").format(tile=rec["tile"]))
+        sub = "  \u2022  ".join(parts) if parts else L("press_new")
+        t1 = self.f_small.render(self.shape(L("game_over")), True, TEXT_LIGHT)
+        t2 = self.f_tiny.render(self.shape(sub), True, (255, 226, 160) if parts else (226, 214, 200))
+        text_w = bw - btn_w - 40
+        if t2.get_width() / self.SS > text_w:       # never runs under the button
+            t2 = self.f_tiny.render(self.shape(parts[0] if parts else ""), True, (255, 226, 160))
+        for surf, y in ((t1, by + 4), (t2, by + 28)):
+            w = surf.get_width() / self.SS
+            x = bx + bw - 16 - w if rtl else bx + 16
+            self.screen.blit(surf, (x, y))
 
     def _draw_toast(self):
         """Transient top-center message card (supports multi-line via \\n).

@@ -1581,6 +1581,45 @@ class TestGameFlow(unittest.TestCase):
             gm._live_target = None
             self.set_board([[2, 0, 0, 0], Z, Z, Z])
 
+    def test_game_over_is_a_strip_under_the_board_with_the_records(self):
+        gm = self.game
+        dead = [[2, 4, 8, 16], [4, 8, 16, 32], [8, 16, 32, 64], [16, 32, 64, 2048]]
+        saved = dict(gm.cfg["highscores"]), dict(gm.cfg.get("best_tiles", {}))
+        prof = gm.cfg["active_profile"]
+        try:
+            gm.cfg["active_profile"] = 0          # Mode 1: no cheat keys - a game that counts
+            gm.new_game()
+            self.assertEqual(gm._records, {})
+            gm.cfg["highscores"]["4"] = 20000; gm.cfg["best_tiles"]["4"] = 1024
+            self.set_board(dead); gm.board.score = 23456
+            gm.update_highscore()
+            self.assertEqual(gm._records, {"tile": 2048, "score": 23456})
+            st = gm._game_state()                 # a dead board is not saved...
+            self.assertIsNone(st)
+            gm.frame(1 / 60)
+            self.assertEqual(gm._overlay_kind(), "over")
+            b = gm.overlay_buttons["new"]
+            bx0, by0, board_px, _, _ = gm.board_geometry()
+            self.assertGreaterEqual(b.rect.top, by0 + board_px)   # under the board, not on it
+            self.key(pygame.K_RETURN)             # Enter = new game, records start over
+            self.assertTrue(gm.board.can_move())
+            self.assertEqual(gm._records, {})
+            # ...but a live game keeps what it broke across a restart
+            gm._records = {"score": 30000}
+            self.assertEqual(gm._game_state()["records"], {"score": 30000})
+            # the very first game (no best yet) is no record; small tiles neither
+            gm.cfg["highscores"]["4"] = 0; gm.cfg["best_tiles"]["4"] = 0
+            gm._records = {}
+            self.set_board([[64, 0, 0, 0], Z, Z, [0, 0, 0, 2]]); gm.board.score = 500
+            gm.update_highscore()
+            self.assertEqual(gm._records, {})
+        finally:
+            gm.cfg["highscores"], gm.cfg["best_tiles"] = saved
+            gm.cfg["active_profile"] = prof
+            gm._records = {}
+            self.set_board([[2, 0, 0, 0], Z, Z, Z])
+            gm._cfg_dirty = True; gm._flush_saves(force=True)   # nothing fake left on disk
+
     def test_live_record_slots_on_the_refuge_screen(self):
         gm = self.game
         try:
