@@ -67,6 +67,8 @@ t_play = time.monotonic()
 game.coach = B.Coach()          # one coach for the session, as for a real player:
 known = set()                   # the course of general tips goes on game to game
 order_bad = []                  # a general tip said before what it builds on
+rec_made = rec_shown = 0        # new biggest tiles (256+) / praised on screen
+game.cfg["best_tiles"] = {"4": 0, "5": 0, "6": 0}   # a new player: every record a first
 for gi in range(GAMES):
     pname, pol = policies[gi % len(policies)]
     rng = random.Random(SEED * 1000 + gi)
@@ -78,6 +80,7 @@ for gi in range(GAMES):
     since = time.monotonic()
     moves = 0
     shown = [] if last is None else [(0, last.key, game.tip_text(last))]
+    top = game.board.max_tile()
     while game.board.can_move() and moves < 700:
         b, n = B.to_ranks(game.board.grid)
         d = pol(b, n, rng)
@@ -93,6 +96,9 @@ for gi in range(GAMES):
             run_for(rng.uniform(lo, hi))
             if TEMPO == "human" and rng.random() < 0.08:
                 run_for(rng.uniform(1.0, 2.5))       # a think
+        if game.board.max_tile() > top:
+            top = game.board.max_tile()
+            rec_made += top >= 256
         tip = game._tip
         if tip is not last:
             if last is not None and last is not opening:
@@ -102,6 +108,7 @@ for gi in range(GAMES):
         if tip is not None and tip is not last:
             shown.append((moves, tip.key, game.tip_text(tip)))
             seen[tip.key] += 1
+            rec_shown += tip.key == "tip_good_record"
         last = tip
     total_moves += moves
     for m, k, _ in shown:
@@ -120,6 +127,8 @@ for gi in range(GAMES):
         log.write("   move %4d  %-18s %s\n" % (m, k, t))
 log.write("\nTOTAL moves %d, tips %d (one per %.0f moves)\n%s\n"
           % (total_moves, sum(seen.values()), total_moves / max(1, sum(seen.values())), dict(seen)))
+line = "records (256+): %d made, %d praised on screen" % (rec_made, rec_shown)
+log.write(line + "\n"); print(line)
 line = "teaching order: %d general tips said before what they build on %s" % (len(order_bad), order_bad[:5])
 log.write(line + "\n"); print(line)
 share = sum(durations) / max(1e-9, time.monotonic() - t_play)
