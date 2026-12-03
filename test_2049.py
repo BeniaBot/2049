@@ -982,6 +982,16 @@ class TestConfig(unittest.TestCase):
                          (pygame.K_4, None, pygame.K_1))
         self.assertEqual(g.default_config()["profiles"][3]["map"]["live_8192"], pygame.K_8)
 
+    def test_first_run_language_follows_the_computer(self):
+        self.assertIn(g._system_language(), ("he", "en"))
+        real = g._system_language
+        try:
+            for lang in ("he", "en"):
+                g._system_language = lambda lang=lang: lang
+                self.assertEqual(g.default_config()["language"], lang)
+        finally:
+            g._system_language = real
+
     def test_config_saved_with_a_bom_still_loads(self):
         # Notepad and PowerShell 5 write UTF-8 with a BOM
         with open(g.CONFIG_PATH, "w", encoding="utf-8-sig") as f:

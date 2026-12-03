@@ -187,7 +187,8 @@ STRINGS = {
         "sound":"\u05e6\u05dc\u05d9\u05dc\u05d9\u05dd", "on":"\u05d3\u05dc\u05d5\u05e7", "off":"\u05db\u05d1\u05d5\u05d9",
         "win_mode":"\u05de\u05e6\u05d1 \u05e0\u05d9\u05e6\u05d7\u05d5\u05df",
         "show_tips":"\u05d4\u05e6\u05d2 \u05e2\u05e6\u05d5\u05ea",
-        "resume_game":"המשך תמיד משחק שמור", "sec_game":"משחק", "sec_display":"תצוגה וצליל",
+        "resume_game":"המשך תמיד משחק שמור", "sec_game":"משחק", "sec_display":"כללי",
+        "language_both":"שפה · Language",
         "reset_settings":"איפוס הגדרות",
         "reset_score":"איפוס שיא",
         "reset_settings_q":"\u05dc\u05d0\u05e4\u05e1 \u05d0\u05ea \u05db\u05dc \u05d4\u05d4\u05d2\u05d3\u05e8\u05d5\u05ea \u05dc\u05d1\u05e8\u05d9\u05e8\u05ea \u05d4\u05de\u05d7\u05d3\u05dc?",
@@ -403,7 +404,8 @@ STRINGS = {
         "sound":"Sound", "on":"On", "off":"Off",
         "win_mode":"Win mode", "infinite":"Infinite", "target":"Stop at 2048",
         "show_tips":"Show tips",
-        "resume_game":"Always continue the saved game", "sec_game":"Game", "sec_display":"Display & sound",
+        "resume_game":"Always continue the saved game", "sec_game":"Game", "sec_display":"General",
+        "language_both":"Language · שפה",
         "reset_settings":"Reset settings",
         "reset_score":"Reset best",
         "reset_settings_q":"Reset all settings to default?",
@@ -725,10 +727,28 @@ BOARD_SIZES = (4, 5, 6)
 RENDER_QUALITIES = (2.0, 1.0)     # 1.5 saved ~10% only: a non-integer shrink is costly too
 SLOW_FRAME = 0.012          # s: a frame drawn slower than this, typically, is too slow
 
+def _system_language():
+    """The language a first run starts in: Hebrew when this computer speaks it
+    (a Hebrew keyboard, Windows in Hebrew or Hebrew regional settings),
+    English everywhere else - so nobody meets a screen they cannot read."""
+    try:
+        import ctypes
+        k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+        ids = [k32.GetUserDefaultUILanguage(), k32.GetUserDefaultLangID()]
+        n = u32.GetKeyboardLayoutList(0, None)
+        if n > 0:
+            arr = (ctypes.c_void_p * n)()
+            n = u32.GetKeyboardLayoutList(n, arr)
+            ids += [(h or 0) & 0xFFFF for h in arr[:n]]
+        return "he" if any((i & 0x3FF) == 0x0D for i in ids) else "en"   # 0x0D = Hebrew
+    except Exception:
+        return "he"
+
+
 def default_config():
     return {
         "config_version": 3,
-        "grid_size":4, "language":"he", "active_profile":0,
+        "grid_size":4, "language":_system_language(), "active_profile":0,
         # a best for each board size (a 6x6 score says nothing about a 4x4 one)
         "highscores":{str(n): 0 for n in BOARD_SIZES},
         # the biggest tile ever made on each size - under the same rule as the
@@ -3118,19 +3138,21 @@ class Game:
         self.s_back.draw(self.screen)
 
         on_off = [(True, L("on")), (False, L("off"))]
+        # the general card first: the language is the first thing on the
+        # screen, named in both languages, for whoever cannot read this one
+        (self.s_lang, self.s_sound, self.s_tips), y = self._settings_group(
+            72, L("sec_display"),
+            [(L("language_both"), [("he",L("hebrew")),("en",L("english"))], self.cfg["language"]),
+             (L("sound"), on_off, self.cfg["sound"]),
+             (L("show_tips"), on_off, self.cfg.get("show_tips", True))], rtl)
         (self.s_grid, self.s_diff, self.s_winmode, self.s_resume), y = self._settings_group(
-            72, L("sec_game"),
+            y + 14, L("sec_game"),
             [(L("grid_size"), [(4,"4\u00d74"),(5,"5\u00d75"),(6,"6\u00d76")],
               self.cfg["grid_size"]),
              (L("difficulty"), [("normal",L("diff_normal")),("hard",L("diff_hard")),
                                 ("evil",L("diff_evil"))], self.cfg.get("difficulty", "normal")),
              (L("win_mode"), [(True,L("infinite")),(False,L("target"))], self.cfg["infinite"]),
              (L("resume_game"), on_off, self.cfg.get("resume_game", True))], rtl)
-        (self.s_lang, self.s_sound, self.s_tips), y = self._settings_group(
-            y + 14, L("sec_display"),
-            [(L("language"), [("he",L("hebrew")),("en",L("english"))], self.cfg["language"]),
-             (L("sound"), on_off, self.cfg["sound"]),
-             (L("show_tips"), on_off, self.cfg.get("show_tips", True))], rtl)
         y += 14
 
         # --- Preferences (actually the cheat config): a row like the rows

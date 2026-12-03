@@ -302,7 +302,7 @@ he: {
   grid_size:"גודל לוח", language:"שפה", difficulty:"רמת קושי",
   diff_normal:"רגיל", diff_hard:"קשה", diff_evil:"מרושע", sound:"צלילים", on:"דלוק", off:"כבוי",
   win_mode:"מצב ניצחון", infinite:"אינסופי", target:"עצירה ב-2048", show_tips:"הצג עצות",
-  resume_game:"המשך תמיד משחק שמור", sec_game:"משחק", sec_display:"תצוגה וצליל",
+  resume_game:"המשך תמיד משחק שמור", sec_game:"משחק", sec_display:"כללי", language_both:"שפה · Language",
   reset_settings:"איפוס הגדרות", reset_score:"איפוס שיא",
   web_note:"זו גרסה מצומצמת. הדברים המגניבים באמת - בתוכנה למחשב", web_note_close:"סגירה",
   web_full_title:"התוכנה המלאה למחשב", download:"להורדה",
@@ -393,7 +393,7 @@ en: {
   grid_size:"Grid size", language:"Language", difficulty:"Difficulty",
   diff_normal:"Normal", diff_hard:"Hard", diff_evil:"Evil", sound:"Sound", on:"On", off:"Off",
   win_mode:"Win mode", infinite:"Infinite", target:"Stop at 2048", show_tips:"Show tips",
-  resume_game:"Always continue the saved game", sec_game:"Game", sec_display:"Display & sound",
+  resume_game:"Always continue the saved game", sec_game:"Game", sec_display:"General", language_both:"Language · שפה",
   reset_settings:"Reset settings", reset_score:"Reset best",
   web_note:"This is a lighter version. The really cool stuff is in the desktop app", web_note_close:"Close",
   web_full_title:"The full desktop app", download:"Download",
@@ -523,7 +523,7 @@ function tipPhrase(S, key, p, seed){
 // ---- persistence ----
 const CFG_KEY = "cfg2049", GAME_KEY = "game2049", JS_CONFIG_VERSION = 4;
 function defaultCfg(){
-  return {config_version:4, grid_size:4, language:"he", active_profile:0,
+  return {config_version:4, grid_size:4, language:systemLang(), active_profile:0,
     highscores:{4:0,5:0,6:0},      // a best for each board size = 2049.py
     best_tiles:{4:0,5:0,6:0},      // the biggest tile made on each size (same rule) = 2049.py
     puzzles_solved:[], puzzle_at:0,
@@ -573,6 +573,11 @@ function tilesFromScores(hs){      // = _tiles_from_scores in 2049.py: a guess f
     out[n] = t;
   }
   return out;
+}
+// the first visit's language: Hebrew when the browser lists it, English otherwise (= 2049.py)
+function systemLang(){
+  const ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+  return ls.some(l => /^(he|iw)\b/i.test(l || "")) ? "he" : "en";
 }
 function sanitize(c){
   const d = defaultCfg(), ok = (k, f) => { if(!f(c[k])) c[k] = d[k]; };
@@ -1333,11 +1338,11 @@ class Game{
   seg(label,opts,cur,cb){ return {label,opts,cur,cb}; }
   renderSettings(){
     const L=k=>this.L(k);
-    const groups=[[L("sec_game"),[0,1,4,6]],[L("sec_display"),[2,3,5]]];
+    const groups=[[L("sec_display"),[2,3,5]],[L("sec_game"),[0,1,4,6]]];   // language first (= 2049.py)
     const rows=[
       this.seg(L("grid_size"),[[4,"4×4"],[5,"5×5"],[6,"6×6"]],this.cfg.grid_size,v=>{ this.cfg.grid_size=v; saveCfg(this.cfg); this.newGame(false); }),
       this.seg(L("difficulty"),[["normal",L("diff_normal")],["hard",L("diff_hard")],["evil",L("diff_evil")]],this.cfg.difficulty,v=>{ this.cfg.difficulty=v; saveCfg(this.cfg); }),
-      this.seg(L("language"),[["he","עברית"],["en","English"]],this.cfg.language,v=>{ this.cfg.language=v; saveCfg(this.cfg); }),
+      this.seg(L("language_both"),[["he","עברית"],["en","English"]],this.cfg.language,v=>{ this.cfg.language=v; saveCfg(this.cfg); }),
       this.seg(L("sound"),[[true,L("on")],[false,L("off")]],this.cfg.sound,v=>{ this.cfg.sound=v; saveCfg(this.cfg); }),
       this.seg(L("win_mode"),[[true,L("infinite")],[false,L("target")]],this.cfg.infinite,v=>{ this.cfg.infinite=v; saveCfg(this.cfg); if(v) this.keepGoing=true; }),
       this.seg(L("show_tips"),[[true,L("on")],[false,L("off")]],this.cfg.show_tips,v=>{ const was=this.cfg.show_tips; this.cfg.show_tips=v; saveCfg(this.cfg); if(v&&!was) this.boardChanged("resync"); }),
