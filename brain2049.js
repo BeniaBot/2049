@@ -696,7 +696,7 @@
   var CORNER_KEYS = ["tip_corner_lost", "tip_corner_made", "tip_corner_goal", "tip_corner_back",
                      "tip_corner_forced"];
   var MILESTONES = ["tip_good_record", "tip_good_streak", "tip_good_best"];
-  var OWED_MOVES = 6;           // a milestone a warning pushed aside: see brain2049.py
+  var OWED_MOVES = 10;          // a milestone a warning pushed aside: see brain2049.py
   function isReviewKey(k) { return REVIEW_KEYS.indexOf(k) >= 0; }
   var LOST_MARGIN = 0.25, GOAL_REGRET = 0.15;   // measured - see brain2049.py
   var STUCK_KEYS = ["tip_stuck_block", "tip_stuck_chain", "tip_stuck_corner"];
@@ -768,8 +768,11 @@
       else if (cur && isMile(cur) && m - cur.born <= steps && cur !== this.repaid) this.owed = cur;
       return;
     }
-    var o = this.owed; this.owed = null;
-    if (!o || m - o.born > OWED_MOVES || cands.some(isMile)) return;
+    var o = this.owed;
+    if (!o) return;
+    if (m - o.born > OWED_MOVES || cands.some(isMile)) { this.owed = null; return; }
+    if (a.empties <= HORIZON + 1) return;      // still tight: the next board may warn again
+    this.owed = null;
     if (o.key === "tip_good_record" && (1 << a.maxRank) > o.params.value) return;
     if (o.key === "tip_good_streak" && !a.corner) return;
     var params = {};

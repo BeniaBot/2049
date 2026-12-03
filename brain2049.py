@@ -1019,10 +1019,12 @@ HINT_MAX = 2             # 'big tiles side by side' / 'pick one direction': at m
 URGENT = ("tip_danger", "tip_trap", "tip_good_record", "tip_good_streak", "tip_good_best")
 URGENT_BOARD = ("tip_danger", "tip_trap")    # about the board on screen only
 MILESTONES = ("tip_good_record", "tip_good_streak", "tip_good_best")
-# A milestone a warning pushed aside is owed: said on the first calm board,
+# A milestone a warning pushed aside is owed: said on the first open board,
 # at most this many moves on (the human-tempo run: 'a new best score' was on
-# screen 0.3 s, then a trap warning took its place - and it was never said)
-OWED_MOVES = 6
+# screen 0.3 s, then a trap warning took its place - and it was never said).
+# Open: more than HORIZON + 1 empty cells, so the next board cannot warn yet
+# (said on the first board with no warning, it was a 0.3 s flash again).
+OWED_MOVES = 10
 CORNER_KEYS = ("tip_corner_lost", "tip_corner_made", "tip_corner_goal", "tip_corner_back",
                "tip_corner_forced")
 
@@ -1117,7 +1119,7 @@ class Coach:
         warning on the same move: the warning goes first, and the milestone
         is owed - also one already on screen since the move before, which
         the warning took down before it could be read. Said on the first
-        calm board within OWED_MOVES, if still true; once (no loop of
+        open board within OWED_MOVES, if still true; once (no loop of
         praise and warnings)."""
         if any(t.key in URGENT_BOARD for t in cands):
             mile = [t for t in cands if t.key in MILESTONES]
@@ -1127,9 +1129,15 @@ class Coach:
                     and cur is not self.repaid:
                 self.owed = cur
             return
-        o, self.owed = self.owed, None
-        if o is None or m - o.born > OWED_MOVES or any(t.key in MILESTONES for t in cands):
-            return                       # too late, or a new milestone says it better
+        o = self.owed
+        if o is None:
+            return
+        if m - o.born > OWED_MOVES or any(t.key in MILESTONES for t in cands):
+            self.owed = None             # too late, or a new milestone says it better
+            return
+        if a.empties <= HORIZON + 1:
+            return                       # still tight: the next board may warn again
+        self.owed = None
         if o.key == "tip_good_record" and (1 << a.max_rank) > o.params["value"]:
             return                       # a bigger tile since: its own praise
         if o.key == "tip_good_streak" and not a.corner:
