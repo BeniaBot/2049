@@ -13,8 +13,10 @@ echo.
 echo Building 2049.exe ...
 REM  numpy is excluded on purpose: the game no longer needs it, and it
 REM  made the one-file exe ~3x bigger and much slower to start.
+python tools\version_file.py 2049.py version_info.txt
 pyinstaller --onefile --windowed --name "2049" --exclude-module numpy ^
-  --icon "icon.ico" ^
+  --icon "icon.ico" --version-file version_info.txt ^
+  --add-binary "engine2049.dll;." ^
   --add-data "Rubik-Bold.ttf;." ^
   --add-data "Rubik-Medium.ttf;." ^
   --add-data "DejaVuSans.ttf;." ^

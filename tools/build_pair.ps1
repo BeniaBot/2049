@@ -12,8 +12,12 @@ $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 function Build([string]$src, [string]$dest) {
   New-Item -ItemType Directory -Force $dest | Out-Null
   $work = Join-Path $dest 'work'
+  New-Item -ItemType Directory -Force $work | Out-Null
+  $verfile = Join-Path $work 'version.txt'          # Properties > Details: name, version, publisher
+  & python (Join-Path $root 'tools\version_file.py') (Join-Path $src '2049.py') $verfile | Out-Null
   $args = @('-m','PyInstaller','--noconfirm','--onefile','--windowed','--name','2049','--exclude-module','numpy',
-            '--icon',"$src\icon.ico",
+            '--icon',"$src\icon.ico",'--version-file',$verfile,
+            '--add-binary',"$src\engine2049.dll;.",
             '--add-data',"$src\Rubik-Bold.ttf;.",'--add-data',"$src\Rubik-Medium.ttf;.",
             '--add-data',"$src\DejaVuSans.ttf;.",'--add-data',"$src\DejaVuSans-Bold.ttf;.",
             '--add-data',"$src\icon.ico;.",'--add-data',"$src\icon_64.png;.",
@@ -45,7 +49,7 @@ Build $root (Join-Path $out 'A')
 $bsrc = Join-Path $out 'B_src'
 Remove-Item $bsrc -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $bsrc | Out-Null
-Get-ChildItem $root -File | Where-Object { $_.Extension -in '.py','.ttf','.ico','.png','.iss','.txt' } |
+Get-ChildItem $root -File | Where-Object { $_.Extension -in '.py','.ttf','.ico','.png','.iss','.txt','.dll' } |
   Copy-Item -Destination $bsrc
 $py = Join-Path $bsrc '2049.py'
 (Get-Content $py -Raw -Encoding UTF8) -replace 'APP_VERSION = "[0-9.]+"', "APP_VERSION = `"$NewVersion`"" |
