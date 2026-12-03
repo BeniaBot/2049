@@ -4320,5 +4320,60 @@ def main():
     game.run()
 
 
+def _crash_report(text, show=True):
+    """The game fell over: keep what happened in crash.log (next to the
+    settings - the newest at the end, the file kept small) and say so in a
+    plain box, in the player's language - a windowed exe would otherwise just
+    vanish, and a report "it doesn't run" would come with nothing to go on."""
+    path = os.path.join(os.path.dirname(CONFIG_PATH), "crash.log")   # next to the settings
+    try:
+        old = ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                old = f.read()[-60000:]          # the last few reports are enough
+        head = "=== %s  2049 %s  %s  python %s\n" % (
+            time.strftime("%Y-%m-%d %H:%M:%S"), APP_VERSION, sys.platform, sys.version.split()[0])
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(old + head + text.rstrip() + "\n\n")
+    except Exception:
+        pass
+    if not show or sys.platform != "win32":
+        return path
+    try:
+        lang = "he"
+        try:
+            lang = load_config().get("language", "he")
+        except Exception:
+            lang = _system_language()
+        import ctypes
+        if lang == "he":
+            msg = ("המשחק נתקל בבעיה ונסגר.\n\nפרטי התקלה נשמרו בקובץ:\n%s\n\n"
+                   "אפשר לפתוח את המשחק שוב. אם זה חוזר - שלחו את הקובץ למפתח." % path)
+            flags = 0x10 | 0x80000 | 0x100000      # error icon, right-aligned, RTL reading
+        else:
+            msg = ("The game hit a problem and closed.\n\nThe details were saved in:\n%s\n\n"
+                   "You can open the game again. If it keeps happening, send that file to the developer." % path)
+            flags = 0x10
+        ctypes.windll.user32.MessageBoxW(None, msg, "2049", flags)
+    except Exception:
+        pass
+    return path
+
+
+def _thread_crash(args):
+    # a background helper (the brain, the update check) failing: logged, no box
+    import traceback
+    _crash_report("".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)),
+                  show=False)
+
+
 if __name__ == "__main__":
-    main()
+    threading.excepthook = _thread_crash
+    try:
+        main()
+    except (SystemExit, KeyboardInterrupt):
+        raise
+    except BaseException:
+        import traceback
+        _crash_report(traceback.format_exc())
+        sys.exit(1)

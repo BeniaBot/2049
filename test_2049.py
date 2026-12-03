@@ -853,10 +853,23 @@ class TestTipPhrases(unittest.TestCase):
 # ===========================================================================
 class TestEvilSpawn(unittest.TestCase):
     def test_evil_cell_picks_worst_for_player(self):
+        # the brain's one-move look (the browser's rule, and the desktop's
+        # without the engine); the engine looks deeper and may pick another
         rows = [[4, 8, 16, 32], [2, 0, 0, 0], Z, Z]
-        for _ in range(25):
-            b = board(rows)
-            self.assertEqual(b._evil_cell([(1, 1), (3, 3)], 2), (3, 3))
+        real, g._engine = g._engine, None
+        try:
+            for _ in range(25):
+                b = board(rows)
+                self.assertEqual(b._evil_cell([(1, 1), (3, 3)], 2), (3, 3))
+        finally:
+            g._engine = real
+
+    def test_engine_is_packed_with_the_game(self):
+        # engine2049.py + engine2049.dll sit next to 2049.py and load
+        self.assertIsNotNone(g._engine)
+        self.assertTrue(g._engine.available())
+        self.assertIsNotNone(g.engine_for([[2, 0, 0, 0], Z, Z, Z]))
+        self.assertIsNone(g.engine_for([[2] + [0] * 4] + [[0] * 5] * 4))   # 5x5: the brain
 
     def test_evil_spawn_single_empty(self):
         b = board([[2, 4, 8, 16], [32, 64, 128, 256], [512, 1024, 0, 4],
@@ -991,6 +1004,17 @@ class TestConfig(unittest.TestCase):
                 self.assertEqual(g.default_config()["language"], lang)
         finally:
             g._system_language = real
+
+    def test_a_crash_leaves_a_report(self):
+        path = g._crash_report("Traceback: boom 1", show=False)
+        self.assertTrue(path.endswith("crash.log"))
+        g._crash_report("Traceback: boom 2", show=False)
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("boom 1", text); self.assertIn("boom 2", text)
+        self.assertIn(g.APP_VERSION, text)
+        self.assertLess(text.index("boom 1"), text.index("boom 2"))   # newest at the end
+        os.remove(path)
 
     def test_config_saved_with_a_bom_still_loads(self):
         # Notepad and PowerShell 5 write UTF-8 with a BOM
