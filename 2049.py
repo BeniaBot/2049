@@ -2725,21 +2725,26 @@ class Game:
         g, n = self.board.grid, self.board.size
         return [(r, c) for r in range(n) for c in range(n) if g[r][c] == value]
 
+    def _cells_for(self, tip):
+        """The tiles a tip is about, on the board as it is now (the coach
+        moves a tracked cell along with its tile)."""
+        p, k, n = tip.params, tip.key, self.board.size
+        if tip.track is not None and 0 <= tip.track < n * n:
+            return [divmod(tip.track, n)]
+        if k in ("tip_two_join", "tip_two_apart"):
+            return self._cells_of(p.get("value", self.board.max_tile()))[:2]
+        if k in self._CORNER_KEYS:
+            return self._cells_of(self.board.max_tile())[:1]
+        return []
+
     def _tip_started(self, tip):
         """A tip just came on screen: its entrance, the tiles it is about,
         and - for a milestone - the celebration that goes with it."""
         now = time.monotonic()
         self._tip_in_t0 = now
-        p, k, n = tip.params, tip.key, self.board.size
+        p, k = tip.params, tip.key
         top = self.board.max_tile()
-        cells = []
-        if tip.track is not None and 0 <= tip.track < n * n:
-            cells = [divmod(tip.track, n)]
-        elif k in ("tip_two_join", "tip_two_apart"):
-            cells = self._cells_of(p.get("value", top))[:2]
-        elif k in self._CORNER_KEYS:
-            cells = self._cells_of(top)[:1]
-        self._tip_cells = cells
+        cells = self._tip_cells = self._cells_for(tip)
         self._tip_anim_len = 1.2 if cells else 0.5
         if "dir" in p and not self._fx_low():
             self._fx.append({"kind": "edge", "dir": brain.DIR_NAMES[p["dir"]], "t0": now, "dur": 0.6})
@@ -2806,7 +2811,9 @@ class Game:
         now = time.monotonic()
         low = self._fx_low()
         # the tiles the tip is about: a frame that pulses twice, then stays
-        if self._tip_cells and self._tip_drawn is not None:
+        if self._tip_drawn is not None and not self.animating:
+            self._tip_cells = self._cells_for(self._tip_drawn)
+        if self._tip_cells and self._tip_drawn is not None and not self.animating:
             tone = self.tip_tone(self._tip_drawn)
             col = self.TIP_TONES[tone][2]
             t = now - self._tip_in_t0

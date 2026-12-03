@@ -1654,6 +1654,10 @@ class TestGameFlow(unittest.TestCase):
             # the tiles a tip is about get a frame
             show("tip_corner_back", {"value": 2048})
             self.assertEqual(gm._tip_cells, [(3, 2)])
+            gm.board.grid[3][2], gm.board.grid[3][3] = 0, 2048    # it moved: the frame follows
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.assertEqual(gm._tip_cells, [(3, 3)])
+            gm.board.grid[3][2], gm.board.grid[3][3] = 2048, 0
             show("tip_two_join", {"value": 4})
             self.assertEqual(sorted(gm._tip_cells), [(0, 1), (1, 0)])
             show("tip_review_merge", {"dir": 1, "value": 4}, track=5)
