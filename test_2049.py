@@ -302,15 +302,21 @@ class TestCoach(unittest.TestCase):
         self.assertEqual(tip.params, {"value": 64})       # names no move
 
     def test_new_top_tile_made_outside_the_corner_is_named_so(self):
-        # the two 128s merge to the LEFT: the new 256 never was in a corner,
+        # the two 64s merge to the LEFT: the new 128 never was in a corner,
         # so the tip must not say it "left" one (seen in a review game)
-        before = [[4, 4, 128, 128], [0, 2, 4, 2], [0, 2, 2, 16], [0, 0, 0, 2]]
+        before = [[4, 4, 64, 64], [0, 2, 4, 2], [0, 2, 2, 16], [0, 0, 0, 2]]
         c = self.fresh(before)
         moved, after = self.real_move(before, "left", (3, 3))
         tip = c.on_move(B.LEFT, moved, ana(after))
         self.assertIsNotNone(tip)
         self.assertEqual(tip.key, "tip_corner_made")
-        self.assertEqual(tip.params, {"value": 256})
+        self.assertEqual(tip.params, {"value": 128})
+        # the same with two 128s: a first 256 - the milestone is said first
+        # (the way back comes up a move or two later: tip_corner_goal)
+        before = [[4, 4, 128, 128], [0, 2, 4, 2], [0, 2, 2, 16], [0, 0, 0, 2]]
+        c = self.fresh(before)
+        moved, after = self.real_move(before, "left", (3, 3))
+        self.assertEqual(c.on_move(B.LEFT, moved, ana(after)).key, "tip_good_record")
 
     def test_general_order_tip_when_big_tiles_spread_out(self):
         spread = [[0, 0, 0, 64], [0, 0, 2, 4], [0, 2, 4, 8], [256, 4, 8, 2]]
@@ -689,6 +695,9 @@ class TestCoach(unittest.TestCase):
         self.assertEqual(tip.key, "tip_good_record")
         self.assertEqual((tip.params["value"], tip.params["prev"]), (256, 128))
         self.assertEqual(c.best_ever, 8)
+        # a milestone goes before every lesson, never before a danger
+        self.assertEqual(tip.prio, B.PRIO_MILESTONE)
+        self.assertTrue(B.PRIO_STUCK < B.PRIO_MILESTONE < B.PRIO_DANGER)
         # made 256 before: the old best again; 2048 before: one more of many
         self.assertEqual(self.played(before, B.UP, (0, 1), best_ever=8)[1].params["prev"], 256)
         self.assertEqual(self.played(before, B.UP, (0, 1), best_ever=11)[1].params["prev"], 2048)
@@ -1322,6 +1331,20 @@ class TestGameFlow(unittest.TestCase):
                         self.assertLessEqual(len(lines), 2, (lang, k, txt))
         finally:
             gm.cfg["language"] = lang0
+
+    def test_a_milestone_never_waits_behind_a_tip_held_for_reading(self):
+        # a stuck tile's tip just went up; a new record tile comes now: it
+        # shows at once (it used to wait 3.5 s - and was gone by then)
+        gm = self.game
+        a = gm._analysis_now()
+        gm._tip = B.Tip("tip_stuck_chain", B.PRIO_STUCK, 0, {"value": 4, "big": 256})
+        gm._tip_since = time.monotonic()
+        rec = B.Tip("tip_good_record", B.PRIO_MILESTONE, 0, {"value": 256}, kind="praise")
+        self.assertFalse(gm._keep_tip(rec, a))
+        danger = B.Tip("tip_danger", B.PRIO_DANGER, 0, {"dir": 0})
+        gm._tip = rec
+        self.assertFalse(gm._keep_tip(danger, a))
+        gm._tip = None
 
     def test_the_coach_gets_the_players_best_tile(self):
         gm = self.game

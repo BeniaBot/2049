@@ -868,6 +868,14 @@ class Tip:
 
 PRIO_OPEN, PRIO_PRAISE, PRIO_HINT, PRIO_CORNER, PRIO_STUCK, PRIO_DANGER = \
     range(6)
+# A milestone - a new biggest tile (256+), a new best score, a long stay in
+# the corner - is the moment the player cares about: it goes before every
+# lesson, never before a danger. As plain praise it lost to whatever tip was
+# on screen: 15 of 87 records in 120 simulated games were never praised, and
+# in the game the 3.5 s a tip is held for reading swallowed most of the rest
+# at a quick pace (3.12.2026, a browser game: a first 256 and a best score,
+# neither shown).
+PRIO_MILESTONE = 4.5
 
 COOLDOWN = {             # moves between two tips of the same key
     "stuck": 8, "tip_corner_lost": 6, "tip_corner_made": 6,
@@ -1456,21 +1464,21 @@ class Coach:
                 params = {"value": 1 << a.max_rank}
                 if prev is not None:
                     params["prev"] = (1 << prev) if prev > 0 else 0
-                cands.append(Tip("tip_good_record", PRIO_PRAISE, m, params,
+                cands.append(Tip("tip_good_record", PRIO_MILESTONE, m, params,
                                  max_moves=2, kind="praise", max_secs=3.5))
         if a.corner and a.max_rank >= 6:
             before = self.streak
             self.streak += steps
             if not cheated and self.streak // STREAK_EVERY > before // STREAK_EVERY \
                     and self._ready("tip_good_streak"):
-                cands.append(Tip("tip_good_streak", PRIO_PRAISE, m,
+                cands.append(Tip("tip_good_streak", PRIO_MILESTONE, m,
                                  {"moves": self.streak // STREAK_EVERY * STREAK_EVERY,
                                   "value": 1 << a.max_rank},
                                  max_moves=2, kind="praise", max_secs=3.5))
         else:
             self.streak = 0
         if record_score and not cheated and self._ready("tip_good_best"):
-            cands.append(Tip("tip_good_best", PRIO_PRAISE, m, max_moves=2,
+            cands.append(Tip("tip_good_best", PRIO_MILESTONE, m, max_moves=2,
                              kind="praise", max_secs=3.5))
 
         # -- choose ----------------------------------------------------------------
