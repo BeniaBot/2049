@@ -297,7 +297,8 @@ class TestCoach(unittest.TestCase):
         moved, after = self.real_move(before, "right", (0, 0))
         tip = c.on_move(B.RIGHT, moved, ana(after))
         self.assertIsNotNone(tip)
-        self.assertEqual(tip.key, "tip_corner_lost")
+        # one move (left) brings it straight back: the tip says so (3.12)
+        self.assertEqual(tip.key, "tip_corner_back")
         self.assertEqual(tip.params, {"value": 64})       # names no move
 
     def test_new_top_tile_made_outside_the_corner_is_named_so(self):
@@ -633,12 +634,14 @@ class TestEvilSpawn(unittest.TestCase):
                    [2, 4, 8, 16]])
         self.assertEqual(b.spawn(force_value=2, evil=True), (2, 2, 2))
 
-    def test_evil_spawn_respects_prefer_edge(self):
+    def test_evil_spawn_respects_prefer_far(self):
+        # 'new tile far away' (3.12, was 'at the edge'): of the empty cells,
+        # (0,2) is the farthest from the 256 - the evil tile may only go there
         rows = [[4, 0, 0, 8], [16, 0, 32, 64], [128, 256, 0, 2], [2, 4, 8, 16]]
         for _ in range(10):
             b = board(rows)
-            r, c, v = b.spawn(force_value=2, prefer_edge=True, evil=True)
-            self.assertIn((r, c), [(0, 1), (0, 2)])
+            r, c, v = b.spawn(force_value=2, prefer_far=True, evil=True)
+            self.assertEqual((r, c), (0, 2))
 
     def test_explicit_spawn(self):
         b = board([[0, 0, 0, 0], Z, Z, Z])

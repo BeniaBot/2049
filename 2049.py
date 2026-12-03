@@ -19,6 +19,24 @@ from collections import deque
 
 import brain2049 as brain
 from puzzles2049 import PUZZLES
+# The C engine (engine2049.dll + engine2049.py, 4x4 only): packed next to the
+# game, the hidden assists search deep with it - 'exactly what you need' and
+# the evil tiles of hard / evil. Without it they use the brain, as the
+# browser always does. (Measured: ENGINE.md / brain2049.evil_cells.)
+try:
+    import engine2049 as _engine
+except Exception:
+    _engine = None
+
+
+def engine_for(grid):
+    """The engine, when it is there and takes this board - else None."""
+    try:
+        if _engine is not None and _engine.available() and _engine.supported(grid):
+            return _engine
+    except Exception:
+        pass
+    return None
 
 # Startup trace for the clean-machine tests: off unless TWENTY49_TRACE names
 # a file. Records how long each startup stage takes.
@@ -757,11 +775,14 @@ class Board:
         """Flat rank tuple for the brain (0 = empty, k = 2**k)."""
         return brain.to_ranks(self.grid)[0]
 
-    def edge_cells(self, cells):
+    def far_cells(self, cells):
+        """Of these empty cells, the ones farthest from the biggest tile
+        (the 'new tile far away' assist - brain.far_cells)."""
         n = self.size
-        return [(r,c) for (r,c) in cells if r in (0,n-1) or c in (0,n-1)]
+        far = set(brain.far_cells(self.ranks(), n, [r * n + c for r, c in cells]))
+        return [(r, c) for (r, c) in cells if r * n + c in far]
 
-    def spawn(self, force_value=None, prefer_edge=False, evil=False, at=None):
+    def spawn(self, force_value=None, prefer_far=False, evil=False, at=None):
         cells = self.empty_cells()
         if not cells: return None
         if at is not None and at in cells:
@@ -770,12 +791,10 @@ class Board:
             val = force_value or 2
             self.grid[r][c] = val
             return (r, c, val)
-        if prefer_edge:
-            edge = [(r,c) for (r,c) in cells
-                    if r in (0,self.size-1) or c in (0,self.size-1)]
-            if edge: cells = edge
+        if prefer_far:
+            cells = self.far_cells(cells) or cells
         val = force_value if force_value else (4 if random.random()<0.1 else 2)
-        # evil placement runs AFTER the edge filter so the edge cheat still
+        # evil placement runs AFTER the 'far' filter so that assist still
         # constrains where the adversary may strike
         if evil and len(cells) > 1:
             r,c = self._evil_cell(cells, val)
@@ -801,28 +820,25 @@ class Board:
                       self.grid[n-1][0], self.grid[n-1][n-1])
 
     def _evil_cell(self, cells, val):
-        """Depth-1 minimax: for each candidate cell, assume the player answers
-        with their BEST move (most empties/merges/corner kept) and pick the
-        cell whose best answer is WORST. Ties break randomly so evil spawns
-        don't look scripted."""
-        best = None; best_cells = []
-        for (r, c) in cells:
-            b = self.clone(); b.grid[r][c] = val
-            reply = None
-            for d in ("left", "right", "up", "down"):
-                b2 = b.clone()
-                changed, _, _ = b2.move(d)
-                if changed:
-                    q = 6*len(b2.empty_cells()) + 2*b2.adjacent_pairs() \
-                        + (2 if b2.max_in_corner() else 0)
-                    reply = q if reply is None else max(reply, q)
-            if reply is None:
-                reply = -10**9           # player has no reply -> jackpot
-            if best is None or reply < best:
-                best = reply; best_cells = [(r, c)]
-            elif reply == best:
-                best_cells.append((r, c))
-        return random.choice(best_cells)
+        """Where an evil tile lands (difficulty hard / evil): the cell that
+        hurts the player most. With the C engine (desktop, 4x4) by a deep
+        search; else by the brain's one-move look (brain.evil_cells), as in
+        the browser. Measured on 300 simulated games each (3.12.2026), the
+        score a human-like player keeps: hard 73% with the engine, 80% with
+        the brain (the old rule here: 90%); evil 59% / 68% (old: 70%).
+        Ties break at random so evil tiles don't look scripted."""
+        n = self.size
+        idx = [r * n + c for r, c in cells]
+        eng = engine_for(self.grid)
+        worst = None
+        if eng is not None:
+            try:
+                worst = eng.worst_cells(self.grid, val, idx)
+            except Exception:
+                worst = None
+        if not worst:
+            worst = brain.evil_cells(self.ranks(), n, val.bit_length() - 1, idx)
+        return divmod(random.choice(worst), n)
 
     def _line_moves(self, line):
         entries = [(v,i) for i,v in enumerate(line) if v!=0]
@@ -1820,7 +1836,7 @@ class Game:
 
     def held_spawn_params(self):
         """Hold-assists read at the moment of the move. Returns
-        (force_value, prefer_edge, smart)."""
+        (force_value, prefer_far, smart)."""
         pressed = pygame.key.get_pressed()
         def held(action):
             k = self.key_for_action(action)
@@ -1918,20 +1934,35 @@ class Game:
         return random.choice([(r, c) for r, c in cells
                               if abs(r - br) + abs(c - bc) == far])
 
-    def _smart_spawn_choice(self, fv, prefer_edge):
-        """Where and what the 'exactly what you need' tile should be."""
+    def _smart_spawn_choice(self, fv, prefer_far):
+        """Where and what the 'exactly what you need' tile should be: with
+        the C engine (desktop, 4x4) a deep search, else the brain's.
+        Measured, held all game (3.12.2026): 1024 in 80% of games with the
+        engine, 50% with the brain, 4% without the assist."""
         n = self.board.size
         cells = self.board.empty_cells()
-        if prefer_edge:
-            cells = self.board.edge_cells(cells) or cells
+        if prefer_far:
+            cells = self.board.far_cells(cells) or cells
         if not cells:
             return None, fv
-        ranks = (fv.bit_length() - 1,) if fv else (1, 2)
-        try:
-            pick = brain.best_spawn(self.board.ranks(), n, ranks,
-                                    cells=[r * n + c for r, c in cells])
-        except Exception:
-            pick = None
+        idx = [r * n + c for r, c in cells]
+        pick = None
+        eng = engine_for(self.board.grid)
+        if eng is not None:
+            try:
+                got = eng.best_spawn(self.board.grid, idx,
+                                     (fv,) if fv else (2, 4))
+                if got is not None:
+                    pick = (got[0], got[1].bit_length() - 1)
+            except Exception:
+                pick = None
+        if pick is None:
+            ranks = (fv.bit_length() - 1,) if fv else (1, 2)
+            try:
+                pick = brain.best_spawn(self.board.ranks(), n, ranks,
+                                        cells=idx)
+            except Exception:
+                pick = None
         if pick is None:
             return None, fv
         i, rank = pick
@@ -1956,7 +1987,7 @@ class Game:
             return
         if self.pending_spawn is not None:
             fv, pe, at = self.pending_spawn
-            s = self.board.spawn(force_value=fv, prefer_edge=pe, at=at,
+            s = self.board.spawn(force_value=fv, prefer_far=pe, at=at,
                                  evil=(at is None and self.roll_evil()))
             if s: self.pop_tiles[(s[0],s[1])] = 1.0
             self.pending_spawn = None
