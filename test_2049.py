@@ -1356,9 +1356,9 @@ class TestGameFlow(unittest.TestCase):
         saved = (gm.cfg.get("render_quality"), gm._quality)
         def window(stalls):
             for i in range(30):
-                gm._note_frame_time(0.3 if i < stalls else 0.005)
+                gm._note_stall_window(0.3 if i < stalls else 0.005)
         try:
-            gm._set_quality(2.0); gm._frame_times.clear(); gm._hitchy_runs = 0
+            gm._set_quality(2.0); gm._stall_times.clear(); gm._hitchy_runs = 0
             window(2); window(0); window(2); window(0)
             self.assertEqual(gm._quality, 2.0)          # a hiccup here and there: stays sharp
             window(1); window(1); window(1)

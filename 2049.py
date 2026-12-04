@@ -1879,6 +1879,7 @@ class Game:
                                             round(self._quality * self.win_h))).convert_alpha()
         self.screen = ScaledScreen(self._render_surf, self.SS)
         self._frame_times = []
+        self._stall_times = []
         pygame.display.set_caption("2049")
         self.clock = pygame.time.Clock()
         _trace("images + render surface")
@@ -5298,6 +5299,7 @@ class Game:
     def frame(self, dt):
         """One frame: input already handled; advance, think, draw."""
         self._dt = dt
+        self._draw_secs, self._draw_noted = 0.0, False
         if self.animating:
             self.anim_time += dt
             if self.anim_time >= self.anim_dur: self.finish_move()
@@ -5341,8 +5343,12 @@ class Game:
             pygame.transform.smoothscale(self._render_surf, (self.win_w, self.win_h),
                                          self.window)
         pygame.display.flip()
+        self._draw_secs = time.perf_counter() - t0
         if self.animating:
-            self._note_frame_time(time.perf_counter() - t0)
+            self._draw_noted = True
+            self._note_frame_time(self._draw_secs)
+        if self._busy():
+            self._note_stall_window(self._draw_secs)
 
     def _note_frame_time(self, secs):
         """Frames while tiles slide are the ones that must keep up. If they
@@ -5355,18 +5361,32 @@ class Game:
         if len(ft) < 30:
             return
         slow = sorted(ft)[len(ft) // 2] > SLOW_FRAME
-        # A computer can draw a typical frame fast and still stall now and
-        # then, when the drawing uses up its share of the processor (measured
-        # on a capped one-core machine: frames of 300 ms every second move
-        # while the median was 5 ms - and none at all at the lower quality).
-        # Stalls in two windows running count as slow; one window can be a
-        # hiccup of another program.
-        hitchy = sum(1 for x in ft if x > HITCH_FRAME) >= 2
-        self._hitchy_runs = self._hitchy_runs + 1 if hitchy else 0
         ft.clear()
+        if slow:
+            self._step_quality_down()
+
+    def _note_stall_window(self, secs):
+        """A computer can draw a typical frame fast and still stall now and
+        then, when the drawing uses up its share of the processor (measured
+        on a capped one-core machine: frames of 300 ms every second pilot
+        move while the median was 5 ms - and none at all at the lower
+        quality). Every frame drawn while something moves counts here, the
+        pilot's thinking frames too. Stalls in two windows of 30 running
+        step the quality down; one window can be another program's hiccup."""
+        st = self._stall_times
+        st.append(secs)
+        if len(st) < 30:
+            return
+        hitchy = sum(1 for x in st if x > HITCH_FRAME) >= 2
+        st.clear()
+        self._hitchy_runs = self._hitchy_runs + 1 if hitchy else 0
+        if self._hitchy_runs >= 2:
+            self._step_quality_down()
+
+    def _step_quality_down(self):
+        self._hitchy_runs = 0
         lower = [q for q in RENDER_QUALITIES if q < self._quality]
-        if (slow or self._hitchy_runs >= 2) and lower:
-            self._hitchy_runs = 0
+        if lower:
             self._set_quality(lower[0])
             self.cfg["render_quality"] = self._quality
             self._cfg_dirty = True
@@ -5420,7 +5440,12 @@ class Game:
                 if _TRACE_INPUT:
                     ms = (time.perf_counter() - t_frame) * 1000
                     if ms > 40:
-                        _trace("slow frame %.0f ms" % ms)
+                        # where it went: the drawing (and whether it counted
+                        # for the quality), or something else in the frame
+                        _trace("slow frame %.0f ms (draw %.0f%s, quality %.1f, stall runs %d)"
+                               % (ms, self._draw_secs * 1000,
+                                  " counted" if self._draw_noted else "",
+                                  self._quality, self._hitchy_runs))
                 if not getattr(self, "_first_frame", False):
                     self._first_frame = True
                     _trace("first frame on screen")
