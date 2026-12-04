@@ -1715,6 +1715,31 @@ class TestGameFlow(unittest.TestCase):
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.toast = None; gm.new_game(); self.settle()
 
+    def test_one_move_by_the_pilot_then_the_wheel_is_back(self):
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "sound")}
+        try:
+            gm.cfg.update(pilot_pace="normal", sound=False)
+            gm.new_game(); self.settle()
+            click = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
+            click(gm.pilot_box.center)
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.assertEqual(list(gm.pilot_menu_items)[:3], ["one", "auto", "task"])
+            click(gm.pilot_menu_items["one"][0].center)
+            start = gm._move_no
+            self.fly(lambda: gm._move_no >= start + 1)
+            self.assertFalse(gm.pilot.running)                 # one move, and it lands
+            self.fly(lambda: False, secs=0.8)
+            self.assertEqual(gm._move_no, start + 1)           # exactly one
+            self.assertTrue(gm.pilot_used_this_game)           # still the pilot's move
+            gm.pilot_one(); self.fly(lambda: gm._move_no >= start + 2)
+            self.fly(lambda: False, secs=0.5)
+            self.assertEqual(gm._move_no, start + 2)           # again: one more
+        finally:
+            gm.pilot.stop(None)
+            gm.cfg.update(saved)
+            gm.toast = None; gm.new_game(); self.settle()
+
     def test_a_task_moves_the_tile_where_it_was_dragged(self):
         gm = self.game
         saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_corner", "sound")}

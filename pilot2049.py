@@ -65,6 +65,7 @@ class Pilot:
         self.status = None           # how the last run ended
         self.opts = {}
         self.goal = None
+        self.limit = None            # moves to make, None = until stopped
         self.lighter = None          # the level a slow computer brought it down to
         self._slow_runs = 0
         self._gen = 0                # a stop makes any late answer stale
@@ -84,9 +85,12 @@ class Pilot:
     def running(self):
         return self.kind is not None
 
-    def start_auto(self, opts):
+    def start_auto(self, opts, limit=None):
+        """Play on its own - until stopped, or for `limit` moves (one move:
+        the player asks for a single move and keeps the wheel)."""
         self.stop(None)
         self.kind, self.moves, self.status = "auto", 0, None
+        self.limit = limit
         self.opts = dict(opts)
         self.goal = None
 
@@ -138,6 +142,8 @@ class Pilot:
             self._note_time(secs)
             if kind == "move":
                 self.moves += 1
+                if self.limit and self.moves >= self.limit:
+                    self.stop("done")          # this move is its last
                 return ("move", payload)
             self.stop(payload)
             return ("end", payload)

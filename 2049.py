@@ -197,6 +197,7 @@ STRINGS = {
         "puzzles":"חידות",
         "pilot":"טייס", "pilot_auto":"טייס אוטומטי", "pilot_auto_sub":"משחק לבד, עד שתעצור",
         "pilot_task":"משימה", "pilot_task_sub":"מעביר אריח למשבצת שתבחר",
+        "pilot_one":"מהלך אחד", "pilot_one_sub":"משחק מהלך אחד, ואז תורך",
         "pilot_task_only4":"משימה עובדת רק בלוח 4×4",
         "pilot_settings":"הגדרות הטייס", "pilot_settings_sub":"איך הוא חושב ומשחק",
         "pilot_playing":"הטייס משחק · מהלך {n}", "pilot_moving":"הטייס מעביר את ה-{v} · מהלך {n}",
@@ -438,6 +439,7 @@ STRINGS = {
         "puzzles":"Puzzles",
         "pilot":"Pilot", "pilot_auto":"Autopilot", "pilot_auto_sub":"Plays on its own until you stop it",
         "pilot_task":"Task", "pilot_task_sub":"Moves a tile to the cell you pick",
+        "pilot_one":"One move", "pilot_one_sub":"Plays one move, then it's your turn",
         "pilot_task_only4":"Tasks work on a 4×4 board only",
         "pilot_settings":"Pilot settings", "pilot_settings_sub":"How it thinks and plays",
         "pilot_playing":"Pilot playing · move {n}", "pilot_moving":"Pilot moving the {v} · move {n}",
@@ -4179,15 +4181,20 @@ class Game:
     def task_possible(self):
         return pilotmod.engine_ok(self.board.grid) and self.board.can_move()
 
-    def pilot_auto(self):
+    def pilot_auto(self, limit=None):
+        """The autopilot: until stopped, or `limit` moves (pilot_one)."""
         self._pilot_menu = False
         if not self.board.can_move():
             return
         if self.won and not self.keep_going:
             self.keep_going = True             # it plays on past 2048
-        self.pilot.start_auto(self._pilot_opts())
-        self._pilot_ready_at = time.monotonic() + 0.25
+        self.pilot.start_auto(self._pilot_opts(), limit=limit)
+        self._pilot_ready_at = time.monotonic() + (0.05 if limit else 0.25)
         self._drag_from = None
+
+    def pilot_one(self):
+        """One move by the pilot; the wheel stays with the player."""
+        self.pilot_auto(limit=1)
 
     def pilot_stop(self):
         """The player took the wheel."""
@@ -4320,7 +4327,7 @@ class Game:
     def _pilot_menu_rect(self):
         w = 340
         x = min(self.W - 24 - w, self.pilot_box.right - w + 60)
-        return pygame.Rect(x, self.pilot_box.bottom + 8, w, 2 * 62 + 50 + 8)
+        return pygame.Rect(x, self.pilot_box.bottom + 8, w, 3 * 62 + 50 + 8)
 
     def _draw_pilot_menu(self):
         L = self.L; rtl = self.is_rtl()
@@ -4332,7 +4339,8 @@ class Game:
         bx = self.pilot_box.centerx
         self.screen.polygon((252, 249, 244), [(bx - 8, m.y + 1), (bx, m.y - 7), (bx + 8, m.y + 1)])
         task_ok = self.task_possible()
-        items = [("auto", L("pilot_auto"), L("pilot_auto_sub"), True),
+        items = [("one", L("pilot_one"), L("pilot_one_sub"), True),
+                 ("auto", L("pilot_auto"), L("pilot_auto_sub"), True),
                  ("task", L("pilot_task"), L("pilot_task_sub") if task_ok else L("pilot_task_only4"), task_ok)]
         self.pilot_menu_items = {}
         y = m.y + 4
@@ -4350,6 +4358,9 @@ class Game:
             cx, cy = ic.center
             if key == "auto":                          # play
                 self.screen.polygon((255, 255, 255), [(cx - 5, cy - 8), (cx - 5, cy + 8), (cx + 9, cy)])
+            elif key == "one":                         # one step: play, then a bar
+                self.screen.polygon((255, 255, 255), [(cx - 8, cy - 8), (cx - 8, cy + 8), (cx + 4, cy)])
+                self.screen.rect((255, 255, 255), (cx + 5, cy - 8, 3, 16), border_radius=1)
             else:                                       # a tile and its target
                 self.screen.rect((255, 255, 255), (cx - 10, cy + 1, 9, 9), 2, border_radius=2)
                 self.screen.line((255, 255, 255), (cx - 3, cy - 2), (cx + 5, cy - 8), 2)
@@ -4395,6 +4406,8 @@ class Game:
                     self._pilot_menu = False
                     if key == "auto":
                         self.pilot_auto()
+                    elif key == "one":
+                        self.pilot_one()
                     elif key == "task":
                         self.enter_task()
                     else:
