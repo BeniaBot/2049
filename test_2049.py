@@ -1746,12 +1746,13 @@ class TestGameFlow(unittest.TestCase):
             self.assertFalse(gm.pilot.running)
             gm.frame(1 / 60)
             self.assertTrue(gm.pilot_box.w > 0)               # the icon is on the screen
-            # the icon opens the menu; the menu starts the autopilot
+            # the icon opens the panel; its big button starts the autopilot
             click = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
             click(gm.pilot_box.center)
-            self.assertTrue(gm._pilot_menu)
+            self.assertEqual(gm.state, "pilot")
             gm._force_draw = True; gm.frame(1 / 60)
-            click(gm.pilot_menu_items["auto"][0].center)
+            click(gm.pp_actions["auto"][0].center)
+            self.assertEqual(gm.state, "game")
             self.assertTrue(gm.pilot.running)
             start = gm._move_no
             self.fly(lambda: gm._move_no >= start + 8)
@@ -1829,8 +1830,8 @@ class TestGameFlow(unittest.TestCase):
             click = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
             click(gm.pilot_box.center)
             gm._force_draw = True; gm.frame(1 / 60)
-            self.assertEqual(list(gm.pilot_menu_items)[:3], ["one", "auto", "task"])
-            click(gm.pilot_menu_items["one"][0].center)
+            self.assertEqual(list(gm.pp_actions), ["auto", "one", "task"])
+            click(gm.pp_actions["one"][0].center)
             start = gm._move_no
             self.fly(lambda: gm._move_no >= start + 1)
             self.assertFalse(gm.pilot.running)                 # one move, and it lands
@@ -1886,30 +1887,58 @@ class TestGameFlow(unittest.TestCase):
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.state = "game"; gm.toast = None; gm.new_game(); self.settle()
 
-    def test_the_pilot_settings_screen(self):
+    def test_the_pilot_panel(self):
+        """One panel: start, one move, a task; speed, pace, the corner on a
+        little board, counted in the best. From the game and from settings."""
         gm = self.game
-        saved = {k: gm.cfg.get(k) for k in ("pilot_mode", "pilot_corner", "pilot_in_best")}
+        keys = ("pilot_mode", "pilot_pace", "pilot_corner", "pilot_chain", "pilot_in_best")
+        saved = {k: gm.cfg.get(k) for k in keys}
+        press = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
+        draw = lambda: (setattr(gm, "_force_draw", True), gm.frame(1 / 60))
         try:
             for lang in ("he", "en"):
                 gm.cfg["language"] = lang
-                gm.state = "settings"; gm._force_draw = True; gm.frame(1 / 60)
-                self.press(pygame.MOUSEBUTTONDOWN, gm.s_pilot.rect.center)
-                self.assertEqual(gm.state, "pilot_settings")
-                gm._force_draw = True; gm.frame(1 / 60)
-                rows = dict(gm.ps_rows)
-                self.assertEqual(set(rows), {"pilot_mode", "pilot_pace", "pilot_corner", "pilot_chain",
-                                             "pilot_guard", "pilot_relocate", "pilot_in_best"})
+                gm.cfg.update(pilot_corner="bottom_right", pilot_chain="any")
+                gm.state = "settings"; draw()
+                press(gm.s_pilot.rect.center)
+                self.assertEqual(gm.state, "pilot"); draw()
                 self.assertIs(gm.cfg["pilot_in_best"], False)            # off unless asked
-                for key, val in (("pilot_mode", "thorough"), ("pilot_corner", "top_left"),
-                                 ("pilot_in_best", True)):
-                    b = dict(rows[key])[val]
-                    self.press(pygame.MOUSEBUTTONDOWN, b.rect.center)
-                    self.assertEqual(gm.cfg[key], val)
-                for _, b in sum(rows.values(), []):                      # all of it on the screen
-                    self.assertTrue(0 <= b.rect.x and b.rect.right <= gm.W and b.rect.bottom < gm.H)
+                press(dict(gm.pp_modes)["thorough"].center); draw()
+                self.assertEqual(gm.cfg["pilot_mode"], "thorough")
+                press(dict(gm.pp_paces)["calm"].center); draw()
+                self.assertEqual(gm.cfg["pilot_pace"], "calm")
+                press(gm.pp_in_best.center); draw()
+                self.assertIs(gm.cfg["pilot_in_best"], True)
+                # the little board: a corner, its neighbours (the chain), the centre
+                press(gm.pp_cells[12].center); draw()
+                self.assertEqual((gm.cfg["pilot_corner"], gm.cfg["pilot_chain"]), ("bottom_left", "any"))
+                press(gm.pp_cells[8].center); draw()                      # above it: a column
+                self.assertEqual(gm.cfg["pilot_chain"], "column")
+                press(gm.pp_cells[13].center); draw()                     # beside it: a row
+                self.assertEqual(gm.cfg["pilot_chain"], "row")
+                press(gm.pp_cells[13].center); draw()                     # again: back to the board's
+                self.assertEqual(gm.cfg["pilot_chain"], "any")
+                press(gm.pp_cells[7].center); draw()                      # not a choice: nothing
+                self.assertEqual((gm.cfg["pilot_corner"], gm.cfg["pilot_chain"]), ("bottom_left", "any"))
+                press(gm.pp_cells[8].center); press(gm.pp_cells[3].center); draw()
+                self.assertEqual((gm.cfg["pilot_corner"], gm.cfg["pilot_chain"]), ("top_right", "any"))
+                press(gm.pp_cells[6].center); draw()                      # the centre: any corner
+                self.assertEqual(gm.cfg["pilot_corner"], "any")
+                rects = ([r for r, _ in gm.pp_actions.values()] + [r for _, r in gm.pp_modes]
+                         + [r for _, r in gm.pp_paces] + gm.pp_cells + [gm.pp_in_best, gm.pp_close])
+                card = gm._pilot_panel_rect()
+                for r in rects:                                           # all of it in the card
+                    self.assertTrue(card.contains(r), (lang, r))
+                self.assertTrue(0 <= card.x and card.right <= gm.W and 0 <= card.y and card.bottom <= gm.H)
                 gm.cfg.update(saved)
                 self.key(pygame.K_ESCAPE)
                 self.assertEqual(gm.state, "settings")                   # back where it came from
+                gm.state = "game"; draw()
+                press(gm.pilot_box.center)
+                self.assertEqual(gm.state, "pilot"); draw()
+                press((5, 5))                                             # a click outside closes it
+                self.assertEqual(gm.state, "game")
+                self.assertFalse(gm.pilot.running)
         finally:
             gm.cfg.update(saved); gm.cfg["language"] = "he"
             gm._cfg_dirty = True; gm._flush_saves(force=True)

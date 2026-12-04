@@ -114,6 +114,10 @@ class Pilot:
         self.limit = limit
         self.opts = dict(opts)
         self.goal = None
+        # a new start thinks as asked again (the speed may have just been
+        # changed); a slow computer brings it down again within 3 moves
+        self.lighter = None
+        self._slow_runs = 0
 
     def start_task(self, grid, cell, target, opts):
         """Move the tile at `cell` to `target` (cells = row*4 + col).

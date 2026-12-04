@@ -94,7 +94,7 @@ try {
       $r = New-Object W+RECT; [W]::GetClientRect($h, [ref]$r) | Out-Null
       $k = ($r.R - $r.L) / 560.0
       [W]::Click($h, [int](369 * $k), [int](121 * $k)); Start-Sleep -Milliseconds 800
-      [W]::Click($h, [int](280 * $k), [int](247 * $k)); Start-Sleep -Milliseconds 300   # Autopilot: the second row
+      [W]::Click($h, [int](280 * $k), [int](202 * $k)); Start-Sleep -Milliseconds 300   # the pilot panel: its big Start button
       $p0 = $null
       $pilot = Cpu-Of { Start-Sleep -Seconds 30 }
       [W]::Down($h, 0x1B, 0x01); Start-Sleep -Milliseconds 30; [W]::Up($h, 0x1B, 0x01); Start-Sleep -Seconds 2
