@@ -1767,6 +1767,40 @@ class TestGameFlow(unittest.TestCase):
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.toast = None; gm.new_game(); self.settle()
 
+    def test_the_article_opens_from_settings_and_needs_nothing_outside(self):
+        # one HTML file, the font inside it - it reads offline anywhere; it is
+        # copied out of the exe (the unpacked folder goes when the game closes)
+        src = os.path.join(os.path.dirname(os.path.abspath(g.__file__)), "article.html")
+        def read(p):
+            with open(p, encoding="utf-8") as f:
+                return f.read()
+        html = read(src)
+        self.assertIn('dir="rtl"', html)
+        self.assertNotRegex(html, r'<(link|img)[^>]+(href|src)="(?!data:|#)')   # no outside files
+        self.assertNotRegex(html, r'src="http')
+        gm = self.game
+        opened, tmp = [], tempfile.mkdtemp()
+        real_dir, real_start = g.user_data_dir, getattr(os, "startfile", None)
+        g.user_data_dir = lambda: tmp
+        os.startfile = lambda p: opened.append(p)
+        try:
+            gm.state = "settings"; gm.update_status = "error"
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.assertIsNotNone(gm.s_article)
+            self.press(pygame.MOUSEBUTTONDOWN, gm.s_article.rect.center)
+            self.assertEqual(opened, [os.path.join(tmp, "article.html")])
+            self.assertEqual(read(opened[0]), html)
+            gm.update_status = "update"; gm.update_available = "9.9.9"
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.assertIsNone(gm.s_article)                      # the update button keeps its place
+            self.assertEqual(gm.s_github.rect.center, (280, 659))
+        finally:
+            g.user_data_dir = real_dir
+            if real_start is not None:
+                os.startfile = real_start
+            gm.update_status = "error"; gm.update_available = None
+            gm.state = "game"; gm._force_draw = True; gm.frame(1 / 60)
+
     def test_one_move_by_the_pilot_then_the_wheel_is_back(self):
         gm = self.game
         saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "sound")}

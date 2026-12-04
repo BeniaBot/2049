@@ -21,7 +21,7 @@ function Build([string]$src, [string]$dest) {
             '--add-data',"$src\Rubik-Bold.ttf;.",'--add-data',"$src\Rubik-Medium.ttf;.",
             '--add-data',"$src\DejaVuSans.ttf;.",'--add-data',"$src\DejaVuSans-Bold.ttf;.",
             '--add-data',"$src\icon.ico;.",'--add-data',"$src\icon_64.png;.",
-            '--add-data',"$src\icon_256.png;.",'--add-data',"$src\avatar.png;.",
+            '--add-data',"$src\icon_256.png;.",'--add-data',"$src\avatar.png;.",'--add-data',"$src\article.html;.",
             '--distpath',"$src\dist",'--workpath',$work,'--specpath',$work,"$src\2049.py")
   $log = Join-Path $dest 'pyinstaller.log'
   $p = Start-Process python -ArgumentList $args -NoNewWindow -Wait -PassThru -RedirectStandardError $log

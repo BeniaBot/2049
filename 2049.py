@@ -371,7 +371,8 @@ STRINGS = {
         "update_ready":"\u05d2\u05e8\u05e1\u05d4 \u05d7\u05d3\u05e9\u05d4 \u05d6\u05de\u05d9\u05e0\u05d4 \u05dc\u05d4\u05d5\u05e8\u05d3\u05d4",
         "check_again":"\u05d1\u05d3\u05d5\u05e7 \u05e9\u05d5\u05d1",
         "checking":"\u05d1\u05d5\u05d3\u05e7...",
-        "visit_github":"עמוד הפרויקט ב-GitHub",
+        "visit_github":"עמוד הפרויקט ב-GitHub", "article":"הכול על 2048 - מאמר",
+        "article_failed":"לא הצלחתי לפתוח את המאמר",
         "download_update":"\u05d4\u05d5\u05e8\u05d3 \u05d2\u05e8\u05e1\u05d4 \u05d7\u05d3\u05e9\u05d4",
         "version_lbl":"\u05d2\u05e8\u05e1\u05d4",
         "update_avail":"\u05e2\u05d3\u05db\u05d5\u05df \u05d6\u05de\u05d9\u05df!",
@@ -603,7 +604,8 @@ STRINGS = {
         "update_ready":"A new version is available",
         "check_again":"Check again",
         "checking":"Checking...",
-        "visit_github":"Project page on GitHub",
+        "visit_github":"Project page on GitHub", "article":"All about 2048 (Hebrew)",
+        "article_failed":"Couldn't open the article",
         "download_update":"Download new version",
         "version_lbl":"Version",
         "update_avail":"Update available!",
@@ -3751,14 +3753,27 @@ class Game:
                                    base=ACCENT, text_col=TEXT_LIGHT)
             self._github_target = "release"
         else:
-            # just a link out: quiet and outlined, like the reset buttons -
-            # it used to be the heaviest thing on the screen
-            self.s_github = Button(gbtn, L("visit_github"), self.f_tiny,
+            # just links out: quiet and outlined, like the reset buttons -
+            # it used to be the heaviest thing on the screen. Two halves:
+            # the project page, and the article about the game (in the
+            # update states above the row stays one button, where it was)
+            half = (gbtn.w - 10) / 2
+            gh = pygame.Rect(gbtn.x, gbtn.y, half, gbtn.h)
+            ar = pygame.Rect(gbtn.right - half, gbtn.y, half, gbtn.h)
+            if rtl:
+                gh, ar = ar, gh
+            self.s_github = Button(gh, L("visit_github"), self.f_tiny,
                                    base=(238, 229, 216), text_col=TEXT_DARK)
+            self.s_article = Button(ar, L("article"), self.f_tiny,
+                                    base=(238, 229, 216), text_col=TEXT_DARK)
             self._github_target = "repo"
         self.s_github.draw(self.screen)
         if self._github_target == "repo":
-            self.screen.rect((214, 200, 184), gbtn, 1, border_radius=6)
+            self.s_article.draw(self.screen)
+            self.screen.rect((214, 200, 184), self.s_github.rect, 1, border_radius=6)
+            self.screen.rect((214, 200, 184), self.s_article.rect, 1, border_radius=6)
+        else:
+            self.s_article = None
         iy += 48
 
         # author row: avatar + "opened by BeniaBot"
@@ -4899,6 +4914,8 @@ class Game:
                 self.enter_pilot_settings("settings"); return
             if hasattr(self,"a_recheck") and self.a_recheck.collidepoint(e.pos):
                 self._start_update_check(); return
+            if getattr(self, "s_article", None) is not None and self.s_article.hit(e.pos):
+                self.open_article(); return
             if hasattr(self,"s_github") and self.s_github.hit(e.pos):
                 target = getattr(self, "_github_target", "repo")
                 if target == "update":
@@ -5201,6 +5218,32 @@ class Game:
             self.running = False               # leave: the new version takes over
         except Exception:
             self.update_status = "failed"
+
+    def open_article(self):
+        """The long article about 2048 and how 2049 thinks: one HTML file,
+        everything inside it (font too), so it reads offline on any computer.
+        Copied out of the exe first - the unpacked folder goes away when the
+        game closes, and the browser still needs the file."""
+        try:
+            dst = os.path.join(user_data_dir(), "article.html")
+            import shutil
+            shutil.copyfile(resource_path("article.html"), dst)
+        except Exception:
+            self.toast = [self.L("article_failed"), 160]
+            return
+        try:
+            os.startfile(dst)                      # the default browser
+            return
+        except Exception:
+            pass
+        try:
+            import webbrowser
+            import pathlib
+            if webbrowser.open(pathlib.Path(dst).as_uri()):
+                return
+        except Exception:
+            pass
+        self.toast = [self.L("article_failed"), 160]
 
     def open_github(self):
         try:

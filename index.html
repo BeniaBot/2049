@@ -216,6 +216,7 @@
     border:1px solid rgba(160,135,110,.28);padding:10px;border-radius:var(--r-sm);font-size:13px;font-weight:600;
     color:var(--ink);}
   .ghbtn:hover{background:#eadfcf;}
+  .ghrow{display:flex;gap:10px;} .ghrow .ghbtn{flex:1;min-width:0;}
   /* the web is the lighter version: said plainly, with the way to the full one */
   .webnote{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 8px 8px 12px;
     background:#fbf1d4;border:1.5px solid #e4bc54;border-radius:var(--r-md);font-size:13.5px;
@@ -357,7 +358,7 @@ he: {
   live_title:"שיא בלייב", live_detail:"לחיצה – קופצים ללוח מוכן, כמה מהלכים לפני האריח הגדול (גם הניקוד תואם)",
   click_to_set:"לוחצים על תיבה ואז על מקש. Backspace מנקה.",
   click_to_set_touch:"לוחצים על תיבה ובוחרים פינה נסתרת במסך.",
-  visit_github:"עמוד הפרויקט ב-GitHub", opened_by:"פותח על ידי",
+  visit_github:"עמוד הפרויקט ב-GitHub", article:"הכול על 2048 - מאמר", opened_by:"פותח על ידי",
   confess_title:"רגע אחד...", confess_body:"כדי לשמור הגדרות רמאות, עליך להודות:",
   confess_line:"\"אני מרמה כי אני לא מספיק טוב\"", confess_yes:"אני מודה", confess_no:"לעולם לא!",
   confess_rejected:"אז שוב לאימונים. ההגדרות לא נשמרו.",
@@ -448,7 +449,7 @@ en: {
   live_title:"Live record", live_detail:"Tap - jumps to a ready board a few moves before the big tile (the score matches)",
   click_to_set:"Click a box, then press any key. Backspace clears.",
   click_to_set_touch:"Tap a box and pick a hidden screen corner.",
-  visit_github:"Project page on GitHub", opened_by:"Developed by",
+  visit_github:"Project page on GitHub", article:"All about 2048 (Hebrew)", opened_by:"Developed by",
   confess_title:"One moment...", confess_body:"To save cheat settings, you must admit:",
   confess_line:"\"I cheat because I'm not good enough\"", confess_yes:"I admit it", confess_no:"Never!",
   confess_rejected:"Back to practice then. Settings not saved.",
@@ -1484,7 +1485,8 @@ class Game{
       <div class="resetrow"><button id="rSettings">${L("reset_settings")}</button><button id="rScore">${L("reset_score")}</button></div>
       <div class="fullcard"><div class="ft">${L("web_full_title")}</div><div class="fx">${L("web_full_text")}</div>
         <a class="btn accent fdl" href="https://github.com/BeniaBot/2049/releases/latest" target="_blank" rel="noopener">${L("download")}</a></div>
-      <div class="aboutcard"><a class="ghbtn" href="https://github.com/BeniaBot/2049" target="_blank" rel="noopener">${L("visit_github")}</a>
+      <div class="aboutcard"><div class="ghrow"><a class="ghbtn" href="https://github.com/BeniaBot/2049" target="_blank" rel="noopener">${L("visit_github")}</a>
+        <a class="ghbtn" href="article.html" target="_blank" rel="noopener">${L("article")}</a></div>
         <div class="byline">${L("opened_by")} <img src="avatar.png" alt=""><a href="https://github.com/BeniaBot" target="_blank" rel="noopener">BeniaBot</a></div></div>
       <div class="ver">v${APP_VERSION}</div></div>`;
     this.app.innerHTML=h;

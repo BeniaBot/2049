@@ -25,6 +25,7 @@ pyinstaller --onefile --windowed --name "2049" --exclude-module numpy ^
   --add-data "icon_64.png;." ^
   --add-data "icon_256.png;." ^
   --add-data "avatar.png;." ^
+  --add-data "article.html;." ^
   2049.py
 
 echo.
