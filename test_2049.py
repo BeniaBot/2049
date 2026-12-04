@@ -1620,6 +1620,140 @@ class TestGameFlow(unittest.TestCase):
             gm._live_target = None
             self.set_board([[2, 0, 0, 0], Z, Z, Z])
 
+    def press(self, kind, pos):
+        """A mouse event at a logical point (the window may be scaled)."""
+        vs = self.game.view_scale
+        self.game.handle_event(pygame.event.Event(kind, button=1, pos=(pos[0] * vs, pos[1] * vs),
+                                                  rel=(0, 0), buttons=(1, 0, 0)))
+
+    def fly(self, until, secs=10.0):
+        gm = self.game
+        end = time.time() + secs
+        while time.time() < end and not until():
+            gm.frame(1 / 60)
+            time.sleep(0.002)
+        self.settle()
+
+    def test_the_autopilot_plays_stops_and_does_not_count(self):
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_in_best", "active_profile", "sound")}
+        hs, bt = dict(gm.cfg["highscores"]), dict(gm.cfg.get("best_tiles", {}))
+        try:
+            gm.cfg.update(pilot_pace="fast", active_profile=0, sound=False)
+            gm.new_game()
+            self.assertFalse(gm.pilot.running)
+            gm.frame(1 / 60)
+            self.assertTrue(gm.pilot_box.w > 0)               # the icon is on the screen
+            # the icon opens the menu; the menu starts the autopilot
+            click = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
+            click(gm.pilot_box.center)
+            self.assertTrue(gm._pilot_menu)
+            gm._force_draw = True; gm.frame(1 / 60)
+            click(gm.pilot_menu_items["auto"][0].center)
+            self.assertTrue(gm.pilot.running)
+            start = gm._move_no
+            self.fly(lambda: gm._move_no >= start + 8)
+            self.assertGreaterEqual(gm._move_no, start + 8)    # it plays, by itself
+            self.assertTrue(gm.pilot_used_this_game)
+            self.assertFalse(gm._counts_for_best())            # its game is not a record...
+            gm.cfg["pilot_in_best"] = True
+            self.assertTrue(gm._counts_for_best())             # ...unless the player says so
+            gm.cfg["pilot_in_best"] = False
+            self.assertIsNone(gm._tip_drawn)                   # no tips while it flies
+            self.key(pygame.K_LEFT)                            # the player takes the wheel
+            self.assertFalse(gm.pilot.running)
+            self.settle()                                      # the slide under way ends...
+            n = gm._move_no
+            self.fly(lambda: False, secs=0.6)
+            self.assertEqual(gm._move_no, n)                   # ...and no move after it
+            self.assertTrue(gm._game_state()["pilot_used"])    # and a restart remembers
+            gm.new_game()
+            self.assertFalse(gm.pilot_used_this_game)
+            # a 5x5 board: the coach's brain flies it
+            gm.board = g.Board(5); gm.board.spawn(); gm.board.spawn()
+            gm._board_changed("resync"); self.settle()
+            gm.pilot_auto()
+            self.fly(lambda: gm._move_no >= 3)
+            self.assertGreaterEqual(gm._move_no, 3)
+            gm.pilot_stop()
+            self.assertFalse(gm.task_possible())               # tasks: 4x4 only
+        finally:
+            gm.pilot.stop(None)
+            gm.cfg.update(saved)
+            gm.cfg["highscores"], gm.cfg["best_tiles"] = hs, bt
+            gm._cfg_dirty = True; gm._flush_saves(force=True)
+            gm.toast = None; gm.new_game(); self.settle()
+
+    def test_a_task_moves_the_tile_where_it_was_dragged(self):
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_corner", "sound")}
+        try:
+            gm.cfg.update(pilot_pace="fast", sound=False, pilot_corner="top_left")
+            random.seed(3)
+            self.set_board([[2, 4, 0, 0], [8, 0, 0, 0], [16, 0, 0, 0], [512, 2, 0, 0]])
+            self.assertTrue(gm.task_possible())
+            gm.enter_task(); gm._force_draw = True; gm.frame(1 / 60)
+            self.assertEqual(gm.state, "pilot_task")
+            ev = self.press
+            ev(pygame.MOUSEBUTTONDOWN, gm._task_cell_rect(12).center)   # the 512...
+            ev(pygame.MOUSEMOTION, gm._task_cell_rect(13).center)
+            ev(pygame.MOUSEBUTTONUP, gm._task_cell_rect(15).center)     # ...to the other corner
+            self.assertEqual((gm._task_src, gm._task_dst), (12, 15))
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.assertIsNotNone(gm.task_corner_box)                    # a corner: "make it mine?"
+            ev(pygame.MOUSEBUTTONDOWN, gm.task_corner_box.center)
+            self.assertTrue(gm._task_corner)
+            gm._force_draw = True; gm.frame(1 / 60)
+            ev(pygame.MOUSEBUTTONDOWN, gm.task_go.rect.center)
+            self.assertEqual(gm.state, "game")
+            self.assertEqual(gm.cfg["pilot_corner"], "bottom_right")
+            self.assertEqual(gm.pilot.kind, "task")
+            self.fly(lambda: not gm.pilot.running, secs=20)
+            self.assertEqual(gm.pilot.status, "done")
+            self.assertGreaterEqual(gm.board.grid[3][3], 512)           # it is there
+            self.assertIsNotNone(gm.toast)
+            # Esc closes the window, a tap on an empty cell first picks nothing
+            gm.enter_task(); gm._force_draw = True; gm.frame(1 / 60)
+            empty = next(i for i in range(16) if not gm.board.grid[i // 4][i % 4])
+            ev(pygame.MOUSEBUTTONDOWN, gm._task_cell_rect(empty).center)
+            self.assertIsNone(gm._task_src)
+            self.key(pygame.K_ESCAPE)
+            self.assertEqual(gm.state, "game")
+        finally:
+            gm.pilot.stop(None)
+            gm.cfg.update(saved)
+            gm._cfg_dirty = True; gm._flush_saves(force=True)
+            gm.state = "game"; gm.toast = None; gm.new_game(); self.settle()
+
+    def test_the_pilot_settings_screen(self):
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_mode", "pilot_corner", "pilot_in_best")}
+        try:
+            for lang in ("he", "en"):
+                gm.cfg["language"] = lang
+                gm.state = "settings"; gm._force_draw = True; gm.frame(1 / 60)
+                self.press(pygame.MOUSEBUTTONDOWN, gm.s_pilot.rect.center)
+                self.assertEqual(gm.state, "pilot_settings")
+                gm._force_draw = True; gm.frame(1 / 60)
+                rows = dict(gm.ps_rows)
+                self.assertEqual(set(rows), {"pilot_mode", "pilot_pace", "pilot_corner", "pilot_chain",
+                                             "pilot_guard", "pilot_relocate", "pilot_in_best"})
+                self.assertIs(gm.cfg["pilot_in_best"], False)            # off unless asked
+                for key, val in (("pilot_mode", "thorough"), ("pilot_corner", "top_left"),
+                                 ("pilot_in_best", True)):
+                    b = dict(rows[key])[val]
+                    self.press(pygame.MOUSEBUTTONDOWN, b.rect.center)
+                    self.assertEqual(gm.cfg[key], val)
+                for _, b in sum(rows.values(), []):                      # all of it on the screen
+                    self.assertTrue(0 <= b.rect.x and b.rect.right <= gm.W and b.rect.bottom < gm.H)
+                gm.cfg.update(saved)
+                self.key(pygame.K_ESCAPE)
+                self.assertEqual(gm.state, "settings")                   # back where it came from
+        finally:
+            gm.cfg.update(saved); gm.cfg["language"] = "he"
+            gm._cfg_dirty = True; gm._flush_saves(force=True)
+            gm.state = "game"
+
     def test_tip_animations_are_short_and_stay_out_of_the_way(self):
         gm = self.game
         saved = gm.cfg.get("show_tips"), gm.cfg.get("sound"), gm.cfg.get("render_quality"), gm._quality
