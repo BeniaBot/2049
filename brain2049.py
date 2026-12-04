@@ -698,28 +698,38 @@ def evil_cells(b, n, rank, cells=None):
     Measured, 300 simulated games each (3.12.2026): at 30% of the tiles the
     old rule (empties / pairs / corner after the reply) cost a player 10% of
     the score, this one 20%; at 75% both about 30%."""
+    return [i for i, _ in evil_spawns(b, n, (rank,), cells)]
+
+
+def evil_spawns(b, n, ranks=(1, 2), cells=None):
+    """Difficulty 'impossible': the new tile - where AND which rank (2 or 4) -
+    that hurts the player most, by the same one-move look as evil_cells; all
+    the (cell, rank) pairs that are equally bad, for the game to pick one at
+    random. With one rank it is evil_cells. The engine's worst_spawns searches
+    deeper (desktop, 4x4); this one is for the browser and the 5x5 / 6x6 boards."""
     if cells is None:
         cells = [i for i, x in enumerate(b) if x == 0]
     lst = list(b)
     worst, out = None, []
     for i in cells:
-        lst[i] = rank
-        nb = tuple(lst)
-        reply = None
-        for d in DIRS:
-            mb, _ = move(nb, n, d)
-            if mb is nb:
-                continue
-            h = heuristic(mb, n)
-            if reply is None or h > reply:
-                reply = h
+        for rank in ranks:
+            lst[i] = rank
+            nb = tuple(lst)
+            reply = None
+            for d in DIRS:
+                mb, _ = move(nb, n, d)
+                if mb is nb:
+                    continue
+                h = heuristic(mb, n)
+                if reply is None or h > reply:
+                    reply = h
+            if reply is None:
+                reply = -1e18        # no reply at all: the game ends
+            if worst is None or reply < worst:
+                worst, out = reply, [(i, rank)]
+            elif reply == worst:
+                out.append((i, rank))
         lst[i] = 0
-        if reply is None:
-            reply = -1e18        # no reply at all: the game ends
-        if worst is None or reply < worst:
-            worst, out = reply, [i]
-        elif reply == worst:
-            out.append(i)
     return out
 
 

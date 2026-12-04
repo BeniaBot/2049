@@ -512,23 +512,30 @@
   }
   /* = Python evil_cells: the cells where a tile of `rank` hurts most (all ties) */
   function evilCells(b, n, rank, cells) {
-    var i, a, t;
+    return evilSpawns(b, n, [rank], cells).map(function (p) { return p[0]; });
+  }
+  /* = Python evil_spawns: difficulty 'impossible' - the [cell, rank] pairs (2 or 4) that hurt most */
+  function evilSpawns(b, n, ranks, cells) {
+    var i, a, k, t;
+    if (!ranks) ranks = [1, 2];
     if (!cells) { cells = []; for (i = 0; i < b.length; i++) if (b[i] === 0) cells.push(i); }
     var lst = b.slice(), worst = null, out = [];
     for (a = 0; a < cells.length; a++) {
       i = cells[a];
-      lst[i] = rank;
-      var nb = lst.slice(), reply = null;
-      for (t = 0; t < 4; t++) {
-        var mb = move(nb, n, DIRS[t])[0];
-        if (mb === nb) continue;
-        var h = heuristic(mb, n);
-        if (reply === null || h > reply) reply = h;
+      for (k = 0; k < ranks.length; k++) {
+        lst[i] = ranks[k];
+        var nb = lst.slice(), reply = null;
+        for (t = 0; t < 4; t++) {
+          var mb = move(nb, n, DIRS[t])[0];
+          if (mb === nb) continue;
+          var h = heuristic(mb, n);
+          if (reply === null || h > reply) reply = h;
+        }
+        if (reply === null) reply = -1e18;          // no reply at all: the game ends
+        if (worst === null || reply < worst) { worst = reply; out = [[i, ranks[k]]]; }
+        else if (reply === worst) out.push([i, ranks[k]]);
       }
       lst[i] = 0;
-      if (reply === null) reply = -1e18;          // no reply at all: the game ends
-      if (worst === null || reply < worst) { worst = reply; out = [i]; }
-      else if (reply === worst) out.push(i);
     }
     return out;
   }
@@ -1107,7 +1114,7 @@
     survival: survival, moveSurvival: moveSurvival, harmUnit: harmUnit,
     tileHarms: tileHarms, chainBreaker: chainBreaker, placeOf: placeOf, composeMoves: composeMoves,
     maxInCorner: maxInCorner, bestSpawn: bestSpawn, stuckKind: stuckKind,
-    evilCells: evilCells, farCells: farCells, mergedRanks: mergedRanks, reviewReason: reviewReason,
+    evilCells: evilCells, evilSpawns: evilSpawns, farCells: farCells, mergedRanks: mergedRanks, reviewReason: reviewReason,
     Analysis: Analysis, Coach: Coach, Tip: Tip,
     DANGER_ENTER: DANGER_ENTER, DANGER_EXIT: DANGER_EXIT, CHEAT_T: CHEAT_T
   };

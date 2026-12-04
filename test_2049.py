@@ -799,6 +799,28 @@ class TestCoach(unittest.TestCase):
         self.assertTrue(worst and all(b[i] == 0 for i in worst))
         self.assertEqual(B.evil_cells(b, 4, 1, cells=[5]), [5])
 
+    def test_impossible_picks_the_cell_and_the_value(self):
+        """Difficulty 'impossible' (brain.evil_spawns): the worst (cell, rank) of all, 2s and 4s;
+        with one rank it is evil_cells; the JS port says the same; 5x5 too."""
+        boards = [(B.to_ranks([[4, 0, 0, 8], [16, 0, 32, 64], [128, 256, 0, 2], [2, 4, 8, 16]])[0], 4),
+                  (B.to_ranks([[2, 0, 0, 0], [4, 0, 0, 0], [2, 0, 0, 0], [4, 0, 0, 0]])[0], 4),
+                  (B.to_ranks([[0, 2, 0, 0, 4], [0, 0, 8, 0, 0], [0, 0, 0, 0, 0], [16, 0, 0, 2, 0], [32, 64, 0, 0, 0]])[0], 5)]
+        py = []
+        for b, n in boards:
+            pairs = B.evil_spawns(b, n)
+            self.assertTrue(pairs and all(b[i] == 0 and r in (1, 2) for i, r in pairs))
+            for r in (1, 2):
+                self.assertEqual([i for i, _ in B.evil_spawns(b, n, (r,))], B.evil_cells(b, n, r))
+            py.append(sorted([i, r] for i, r in pairs))
+        js = ("const B=require(%r);const bs=%s;"
+              "console.log(JSON.stringify(bs.map(([b,n])=>B.evilSpawns(b,n).sort((x,y)=>x[0]-y[0]||x[1]-y[1]))))"
+              % (os.path.join(_HERE, "brain2049.js").replace("\\", "/"), json.dumps([[list(b), n] for b, n in boards])))
+        try:
+            out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60).stdout.strip()
+        except FileNotFoundError:
+            self.skipTest("node not installed")
+        self.assertEqual(json.loads(out), py)
+
 
 class TestTipPhrases(unittest.TestCase):
     """The wording of a tip (2049.tip_phrase): records by the player's best,
