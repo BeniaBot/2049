@@ -5363,8 +5363,11 @@ class Game:
                     break
                 t_frame = time.perf_counter()
                 self.frame(min(dt, 0.1))
+                spent = time.perf_counter() - t_frame
+                if spent > pilotmod.HITCH_SECS and self.pilot.running:
+                    self.pilot.note_hitch()        # the window stuttered: think lighter
                 if _TRACE_INPUT:
-                    ms = (time.perf_counter() - t_frame) * 1000
+                    ms = spent * 1000
                     if ms > 40:
                         _trace("slow frame %.0f ms" % ms)
                 if not getattr(self, "_first_frame", False):

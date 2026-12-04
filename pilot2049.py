@@ -32,6 +32,8 @@ PACES = {"calm": 0.45, "normal": 0.18, "fast": 0.0}
 # a move that takes longer than this, three times running, makes the
 # pilot think one level lighter (the slide itself is 0.11 s)
 SLOW_SECS = 0.25
+# a frame this long while the pilot flies counts as the window stuttering
+HITCH_SECS = 0.12
 _LIGHTER = {"auto": "balanced", "thorough": "balanced", "balanced": "fast", "fast": "fast"}
 
 # The engine searches the four first moves in parallel - four busy threads.
@@ -89,6 +91,7 @@ class Pilot:
         self.limit = None            # moves to make, None = until stopped
         self.lighter = None          # the level a slow computer brought it down to
         self._slow_runs = 0
+        self._hitches = 0
         self._gen = 0                # a stop makes any late answer stale
         self._job = None             # (gen, work) - the board being thought about
         self._answer = None          # (gen, kind, payload, secs)
@@ -175,6 +178,20 @@ class Pilot:
 
     def _mode(self, mode):
         return self.lighter if self.lighter and mode != "fast" else mode
+
+    def note_hitch(self):
+        """The window stuttered while the pilot flew (a frame over HITCH_SECS).
+        On a weak computer the thinking can take the window's turn even when
+        each answer itself is quick (measured on a capped one-core machine:
+        a 350 ms freeze after every second move) - three such frames in one
+        run, and the pilot thinks one level lighter, as with slow answers."""
+        if self.kind is None:
+            return
+        self._hitches += 1
+        if self._hitches >= 3:
+            cur = self.lighter or self.opts.get("mode", "auto")
+            self.lighter = _LIGHTER.get(cur, "fast")
+            self._hitches = 0
 
     def _note_time(self, secs):
         if secs > SLOW_SECS:
