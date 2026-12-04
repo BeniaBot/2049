@@ -990,9 +990,13 @@ def _atomic_write_json(path, data, backup=False):
     """Write to a temp file and swap it in, so a crash or power cut mid-write
     can never leave a half-written file (which used to reset everything,
     the high score included). Optionally keep the previous file as .bak."""
+    _write_text_atomic(path, json.dumps(data, indent=2, ensure_ascii=False), backup)
+
+
+def _write_text_atomic(path, text, backup=False):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write(text)
         f.flush()
         try:
             os.fsync(f.fileno())
@@ -1006,21 +1010,95 @@ def _atomic_write_json(path, data, backup=False):
             pass
     os.replace(tmp, path)
 
-def save_config(cfg):
+class _DiskWriter:
+    """The saves made during play go to disk on a thread of their own. The
+    write itself waits for the disk (fsync), and on the window's thread that
+    froze the game - up to 60 ms on a fast SSD, far more on a weak computer's
+    disk. The text is made on the caller's thread (the data keeps changing);
+    only the newest text of each file is written, and a direct save made
+    later always wins over an older one still waiting here."""
+
+    def __init__(self):
+        self._cv = threading.Condition()
+        self._io = threading.Lock()
+        self._todo = {}              # path -> (seq, text, backup)
+        self._seq = {}               # path -> newest seq handed out
+        self._busy = 0
+        self._thread = None
+
+    def _next(self, path):
+        n = self._seq.get(path, 0) + 1
+        self._seq[path] = n
+        return n
+
+    def later(self, path, text, backup=False):
+        with self._cv:
+            self._todo[path] = (self._next(path), text, backup)
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, name="2049-save", daemon=True)
+                self._thread.start()
+            self._cv.notify()
+
+    def now(self, path, write):
+        """A direct save: newer than anything waiting for this file."""
+        with self._cv:
+            seq = self._next(path)
+            self._todo.pop(path, None)
+        with self._io:
+            if self._seq.get(path) == seq:
+                write()
+
+    def _run(self):
+        while True:
+            with self._cv:
+                while not self._todo:
+                    self._cv.wait()
+                path, (seq, text, backup) = self._todo.popitem()
+                self._busy += 1
+            try:
+                with self._io:
+                    if self._seq.get(path) == seq:
+                        _write_text_atomic(path, text, backup)
+            except Exception:
+                pass
+            with self._cv:
+                self._busy -= 1
+                self._cv.notify_all()
+
+    def wait(self, secs=5.0):
+        """Until everything handed over is on disk (tests, quitting)."""
+        end = time.monotonic() + secs
+        with self._cv:
+            while (self._todo or self._busy) and time.monotonic() < end:
+                self._cv.wait(0.05)
+
+
+_WRITER = _DiskWriter()
+
+
+def save_config(cfg, background=False):
     try:
-        _atomic_write_json(CONFIG_PATH, cfg, backup=True)
+        if background:
+            _WRITER.later(CONFIG_PATH, json.dumps(cfg, indent=2, ensure_ascii=False), True)
+        else:
+            _WRITER.now(CONFIG_PATH, lambda: _atomic_write_json(CONFIG_PATH, cfg, backup=True))
     except Exception:
         pass
 
 GAME_PATH = os.path.join(user_data_dir(), "2049_game.json")
 
-def save_game_state(state):
-    try:
+def save_game_state(state, background=False):
+    def write():
         if state is None:
             if os.path.exists(GAME_PATH):
                 os.remove(GAME_PATH)
         else:
             _atomic_write_json(GAME_PATH, state)
+    try:
+        if background and state is not None:
+            _WRITER.later(GAME_PATH, json.dumps(state, indent=2, ensure_ascii=False))
+        else:
+            _WRITER.now(GAME_PATH, write)
     except Exception:
         pass
 
@@ -2150,11 +2228,11 @@ class Game:
             return
         now = time.monotonic()
         if getattr(self, "_cfg_dirty", False) and (force or now - self._cfg_saved_at > 2.0):
-            save_config(self.cfg)
+            save_config(self.cfg, background=not force)
             self._cfg_dirty = False
             self._cfg_saved_at = now
         if self._game_dirty and (force or now - self._game_saved_at > 2.0):
-            save_game_state(self._game_state())
+            save_game_state(self._game_state(), background=not force)
             self._game_dirty = False
             self._game_saved_at = now
 
@@ -5119,12 +5197,15 @@ class Game:
             return out
         return parts(a) > parts(b)
 
-    def _busy(self):
-        """Is anything on screen moving or counting down?"""
+    def _moving(self):
+        """Is anything on screen moving or counting down (60 frames a second)?"""
         return bool(self.animating or self.pop_tiles or self.toast
                     or self.flash or self._score_pops
-                    or self.capturing_action is not None or self._fx_alive()
-                    or self.pilot.running)
+                    or self.capturing_action is not None or self._fx_alive())
+
+    def _busy(self):
+        """Should the loop run at frame rate (the pilot flying counts too)?"""
+        return self._moving() or self.pilot.running
 
     def frame(self, dt):
         """One frame: input already handled; advance, think, draw."""
@@ -5150,8 +5231,11 @@ class Game:
         # redraw at once; a redraw a second covers anything else.
         now = time.monotonic()
         sig = self._scene_sig()
-        if not (self._busy() or self._force_draw or sig != self._last_sig
-                or now - self._last_draw >= 1.0):
+        # while the pilot only thinks, nothing moves but the spark on its
+        # chip: 30 frames a second is plenty, and on a weak computer the
+        # thinking gets the rest of the core
+        if not (self._moving() or self._force_draw or sig != self._last_sig
+                or now - self._last_draw >= (1 / 30 if self.pilot.running else 1.0)):
             return
         self._force_draw = False
         self._last_sig, self._last_draw = sig, now

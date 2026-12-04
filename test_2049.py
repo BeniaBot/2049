@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -903,6 +904,36 @@ class TestConfig(unittest.TestCase):
         for p in (g.CONFIG_PATH, g.CONFIG_PATH + ".bak", g.GAME_PATH):
             if os.path.exists(p):
                 os.remove(p)
+
+    def test_saves_during_play_go_to_disk_in_the_background_and_newest_wins(self):
+        # the write waits for the disk; on the window's thread that froze
+        # the game on a weak computer - so play saves go to a thread, and a
+        # direct save made later must never be overwritten by an older one
+        w = g._WRITER
+        real = g._write_text_atomic
+        gate = threading.Event()
+        def slow(path, text, backup=False):
+            gate.wait(5)
+            real(path, text, backup)
+        g._write_text_atomic = slow
+        try:
+            g.save_game_state({"score": 1}, background=True)     # held at the disk
+            g.save_game_state({"score": 2}, background=True)     # supersedes, waits
+            t0 = time.perf_counter()
+            g.save_config(g.default_config(), background=True)
+            self.assertLess(time.perf_counter() - t0, 0.05)       # the caller never waits
+            gate.set()
+            g._write_text_atomic = real
+            g.save_game_state({"score": 3})                        # direct, later
+            w.wait()
+        finally:
+            gate.set()
+            g._write_text_atomic = real
+        self.assertEqual(g.load_game_state()["score"], 3)
+        self.assertTrue(os.path.exists(g.CONFIG_PATH))
+        g.save_game_state({"score": 4}, background=True)
+        w.wait()
+        self.assertEqual(g.load_game_state()["score"], 4)
 
     def test_new_players_get_tips_and_their_game_back(self):
         cfg = g.default_config()
