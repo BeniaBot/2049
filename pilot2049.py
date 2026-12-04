@@ -12,6 +12,7 @@ A slow computer is handled quietly: when a move takes clearly longer
 than the slide that shows it, the pilot thinks one level lighter from
 then on. Nothing is shown or measured for the player.
 """
+import os
 import threading
 import time
 
@@ -32,6 +33,26 @@ PACES = {"calm": 0.45, "normal": 0.18, "fast": 0.0}
 # pilot think one level lighter (the slide itself is 0.11 s)
 SLOW_SECS = 0.25
 _LIGHTER = {"auto": "balanced", "thorough": "balanced", "balanced": "fast", "fast": "fast"}
+
+# The engine searches the four first moves in parallel - four busy threads.
+# On one or two cores they crowded the window out: measured on a one-core
+# machine, a 400 ms freeze after every second move of the pilot (4.12.2026).
+# There one search thread, and the pilot thinks below the window's priority.
+THREADS = 1 if (os.cpu_count() or 1) <= 2 else 0
+
+
+def _think_below_the_window():
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentThread.restype = ctypes.c_void_p
+        k.SetThreadPriority.argtypes = (ctypes.c_void_p, ctypes.c_int)
+        k.SetThreadPriority(k.GetCurrentThread(), -1)      # BELOW_NORMAL
+    except Exception:
+        pass
+
 
 # the cell of each named corner on a 4x4 board
 CORNER_CELLS = {"top_left": 0, "top_right": 3, "bottom_left": 12, "bottom_right": 15}
@@ -101,7 +122,8 @@ class Pilot:
         if not engine_ok(grid) or cell == target or not grid[cell // 4][cell % 4]:
             return False
         try:
-            self.goal = _eng.Goal(grid, cell, target, mode=self._mode(opts.get("mode", "auto")))
+            self.goal = _eng.Goal(grid, cell, target, mode=self._mode(opts.get("mode", "auto")),
+                                  threads=THREADS)
         except Exception:
             return False
         self.kind, self.moves, self.status = "task", 0, None
@@ -188,6 +210,7 @@ class Pilot:
             self._cv.notify()
 
     def _serve(self):
+        _think_below_the_window()
         while True:
             with self._cv:
                 while self._todo is None:
@@ -205,7 +228,7 @@ class Pilot:
                           corner=opts.get("corner", "bottom_right"),
                           chain=opts.get("chain", "any"),
                           guard=opts.get("guard", True),
-                          relocate=opts.get("relocate", True))
+                          relocate=opts.get("relocate", True), threads=THREADS)
             return ("move", r.dir) if r is not None else ("end", "over")
         a = brain.Analysis.of_grid(grid)          # 5x5, 6x6: the coach's brain
         return ("move", a.best) if a.best is not None else ("end", "over")
