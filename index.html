@@ -340,7 +340,7 @@ he: {
   over_best:"שיא חדש: {score}", over_tile:"לראשונה: {tile}",
   hint_keys:"משחקים בחצים, ב-<span dir=\"ltr\">WASD</span> או בגרירה", hint_touch:"מחליקים על הלוח כדי לשחק",
   grid_size:"גודל לוח", language:"שפה", difficulty:"רמת קושי",
-  diff_normal:"רגיל", diff_hard:"קשה", diff_evil:"מרושע", sound:"צלילים", on:"דלוק", off:"כבוי",
+  diff_normal:"רגיל", diff_hard:"קשה", diff_evil:"מרושע", diff_impossible:"בלתי אפשרי", sound:"צלילים", on:"דלוק", off:"כבוי",
   win_mode:"מצב ניצחון", infinite:"אינסופי", target:"עצירה ב-2048", show_tips:"הצג עצות",
   resume_game:"המשך תמיד משחק שמור", sec_game:"משחק", sec_display:"כללי", language_both:"שפה · Language",
   reset_settings:"איפוס הגדרות", reset_score:"איפוס שיא",
@@ -431,7 +431,7 @@ en: {
   over_best:"New best: {score}", over_tile:"Your first {tile}!",
   hint_keys:"Play with the arrows, WASD or a drag", hint_touch:"Swipe on the board to play",
   grid_size:"Grid size", language:"Language", difficulty:"Difficulty",
-  diff_normal:"Normal", diff_hard:"Hard", diff_evil:"Evil", sound:"Sound", on:"On", off:"Off",
+  diff_normal:"Normal", diff_hard:"Hard", diff_evil:"Evil", diff_impossible:"Impossible", sound:"Sound", on:"On", off:"Off",
   win_mode:"Win mode", infinite:"Infinite", target:"Stop at 2048", show_tips:"Show tips",
   resume_game:"Always continue the saved game", sec_game:"Game", sec_display:"General", language_both:"Language · שפה",
   reset_settings:"Reset settings", reset_score:"Reset best",
@@ -544,7 +544,7 @@ const LIVE_TARGETS = [4096, 8192, 16384], LIVE_ACTIONS = LIVE_TARGETS.map(t => "
 const LIVE_DEFAULT_KEYS = {live_4096:"4", live_8192:"8", live_16384:"1"};   // the digit opens its target
 const ACTIONS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo", ...LIVE_ACTIONS];
 const HOLD = new Set(["smart_spawn","force_2","force_4","spawn_corner"]);
-const DIFFICULTY_EVIL_P = {normal:0.0, hard:0.30, evil:0.75};   // = 2049.py
+const DIFFICULTY_EVIL_P = {normal:0.0, hard:0.30, evil:0.75, impossible:1.0};   // = 2049.py
 // = tip_phrase in 2049.py: a list holds several wordings, said in turn (params n,
 // a random start per visit); a new biggest tile by the player's own best (prev)
 function tipPhrase(S, key, p, seed){
@@ -690,12 +690,18 @@ class Board{
   emptyCells(){ const o=[]; for(let r=0;r<this.size;r++) for(let c=0;c<this.size;c++) if(!this.grid[r][c]) o.push([r,c]); return o; }
   maxTile(){ let m=0; for(const row of this.grid) for(const v of row) if(v>m) m=v; return m; }
   ranks(){ return B.toRanks(this.grid).b; }
-  spawn(forceValue=null, preferFar=false, evil=false, at=null){
+  spawn(forceValue=null, preferFar=false, evil=false, at=null, pickValue=false){
     let cells=this.emptyCells(); if(!cells.length) return null;
     if(at && cells.some(([r,c])=>r===at[0]&&c===at[1])){
       const v=forceValue||2; this.grid[at[0]][at[1]]=v; return [at[0],at[1],v];
     }
     if(preferFar){ const e=this.farCells(cells); if(e.length) cells=e; }
+    if(evil&&pickValue&&!forceValue){ // 'impossible': the worst cell AND value (= 2049.py _worst_spawn)
+      const n=this.size, idx=cells.map(([r,c])=>r*n+c);
+      const w=B.evilSpawns(this.ranks(),n,[1,2],idx);
+      const [i,rank]=w.length?w[Math.floor(Math.random()*w.length)]:[idx[Math.floor(Math.random()*idx.length)],1];
+      const r=Math.floor(i/n), c=i%n, v=1<<rank; this.grid[r][c]=v; return [r,c,v];
+    }
     const val=forceValue?forceValue:(Math.random()<0.1?4:2);
     const [r,c]=(evil&&cells.length>1)?this._evilCell(cells,val):cells[Math.floor(Math.random()*cells.length)];
     this.grid[r][c]=val; return [r,c,val];
@@ -889,7 +895,7 @@ class Game{
     if(!pm) return;
     if(pm.puzzle) return this.puzzleFinalize(pm);
     const [fv,pe,at]=pm.spawn;
-    const spawned=this.board.spawn(fv,pe,at===null&&this.rollEvil(),at);
+    const spawned=this.board.spawn(fv,pe,at===null&&this.rollEvil(),at,this.cfg.difficulty==="impossible");
     this.updateHighscore();
     if(pm.merges.length){ let hv=0; for(const m of pm.merges) hv=Math.max(hv,m[2]); this.playMerge(hv); }
     else this.playSpawn();
@@ -1461,7 +1467,7 @@ class Game{
     const groups=[[L("sec_display"),[2,3,5]],[L("sec_game"),[0,1,4,6]]];   // language first (= 2049.py)
     const rows=[
       this.seg(L("grid_size"),[[4,"4×4"],[5,"5×5"],[6,"6×6"]],this.cfg.grid_size,v=>{ this.cfg.grid_size=v; saveCfg(this.cfg); this.newGame(false); }),
-      this.seg(L("difficulty"),[["normal",L("diff_normal")],["hard",L("diff_hard")],["evil",L("diff_evil")]],this.cfg.difficulty,v=>{ this.cfg.difficulty=v; saveCfg(this.cfg); }),
+      this.seg(L("difficulty"),[["normal",L("diff_normal")],["hard",L("diff_hard")],["evil",L("diff_evil")],["impossible",L("diff_impossible")]],this.cfg.difficulty,v=>{ this.cfg.difficulty=v; saveCfg(this.cfg); }),
       this.seg(L("language_both"),[["he","עברית"],["en","English"]],this.cfg.language,v=>{ this.cfg.language=v; saveCfg(this.cfg); }),
       this.seg(L("sound"),[[true,L("on")],[false,L("off")]],this.cfg.sound,v=>{ this.cfg.sound=v; saveCfg(this.cfg); }),
       this.seg(L("win_mode"),[[true,L("infinite")],[false,L("target")]],this.cfg.infinite,v=>{ this.cfg.infinite=v; saveCfg(this.cfg); if(v) this.keepGoing=true; }),

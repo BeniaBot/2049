@@ -287,6 +287,26 @@ def worst_cells(grid, value_, cells=None, mode="balanced"):
     return out
 
 
+def worst_spawns(grid, cells=None, values=(2, 4), mode="balanced"):
+    """The difficulty 'impossible': the new tile - where AND which (2 or 4) - that hurts the player
+    most, searched deep. Every (cell, value) that is equally bad (pick one at random).
+    Like the online '2048 Hard' at 'Impossible'. Measured (4.12.2026, research\\evil_sim.py, 24 games):
+    with every tile from here the engine itself as the player reaches 256 at best (64-256),
+    a simple corner player 16-128; the game's 'evil' (75%, value random) lets the engine reach 1024, twice 2048.
+    Choosing the value does most of it: every tile at the worst cell with a random value still leaves 512-1024."""
+    d, o = _plain_opts(mode)
+    b0 = encode(grid)
+    worst, out = None, []
+    for c in _empty(grid, cells):
+        for v in values:
+            x = _value(d, o, b0 | ((v.bit_length() - 1) << (4 * c)))
+            if worst is None or x < worst:
+                worst, out = x, [(c, v)]
+            elif x == worst:
+                out.append((c, v))
+    return out
+
+
 def track(grid, d, cell):
     """Where the tile at `cell` ends up after move d (the merged tile's cell, if it merges)."""
     return _dll_or_raise().e2049_track(encode(grid), int(d), int(cell))

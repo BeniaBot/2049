@@ -172,7 +172,7 @@ STRINGS = {
         "grid_size":"\u05d2\u05d5\u05d3\u05dc \u05dc\u05d5\u05d7", "language":"\u05e9\u05e4\u05d4",
         "difficulty":"\u05e8\u05de\u05ea \u05e7\u05d5\u05e9\u05d9",
         "diff_normal":"\u05e8\u05d2\u05d9\u05dc", "diff_hard":"\u05e7\u05e9\u05d4",
-        "diff_evil":"\u05de\u05e8\u05d5\u05e9\u05e2",
+        "diff_evil":"\u05de\u05e8\u05d5\u05e9\u05e2", "diff_impossible":"בלתי אפשרי",
         "game_mode":"\u05de\u05e6\u05d1 \u05de\u05e9\u05d7\u05e7",
         "assist_keys":"\u05de\u05e7\u05e9\u05d9 \u05e2\u05d6\u05e8\u05d4 \u05e0\u05e1\u05ea\u05e8\u05d9\u05dd",
         "click_cycle":"\u05dc\u05d7\u05e5 \u05e2\u05dc \u05ea\u05d9\u05d1\u05ea \u05de\u05e7\u05e9 \u05db\u05d3\u05d9 \u05dc\u05d4\u05d7\u05dc\u05d9\u05e3",
@@ -417,7 +417,7 @@ STRINGS = {
         "tips":"Tips: use \u2190 \u2191 \u2192 \u2193 to play!",
         "grid_size":"Grid size", "language":"Language", "game_mode":"Game mode",
         "difficulty":"Difficulty",
-        "diff_normal":"Normal", "diff_hard":"Hard", "diff_evil":"Evil",
+        "diff_normal":"Normal", "diff_hard":"Hard", "diff_evil":"Evil", "diff_impossible":"Impossible",
         "assist_keys":"Hidden assist keys", "click_cycle":"Click a key box to cycle keys.",
         "press_key":"Press a key...",
         "click_to_set":"Click a box, then press any key. Backspace to clear.",
@@ -771,7 +771,9 @@ def key_display_name(code):
 # Calibrated by simulation (400 games/setting): hard cuts a solid player's
 # 2048-reach rate roughly in half; evil makes 2048 nearly unreachable while
 # 512-1024 stays common. See git history / release notes for the full table.
-DIFFICULTY_EVIL_P = {"normal": 0.0, "hard": 0.30, "evil": 0.75}
+DIFFICULTY_EVIL_P = {"normal": 0.0, "hard": 0.30, "evil": 0.75, "impossible": 1.0}
+# "impossible": every new tile is evil, and the computer picks its value too
+# (2 or 4, whichever hurts more) - see Board._worst_spawn
 BOARD_SIZES = (4, 5, 6)
 # Drawing is done at this many times the window's pixels, then shrunk (crisp
 # edges). A slow computer steps down on its own (Game._note_frame_time).
@@ -1137,7 +1139,7 @@ class Board:
         far = set(brain.far_cells(self.ranks(), n, [r * n + c for r, c in cells]))
         return [(r, c) for (r, c) in cells if r * n + c in far]
 
-    def spawn(self, force_value=None, prefer_far=False, evil=False, at=None):
+    def spawn(self, force_value=None, prefer_far=False, evil=False, at=None, pick_value=False):
         cells = self.empty_cells()
         if not cells: return None
         if at is not None and at in cells:
@@ -1148,6 +1150,13 @@ class Board:
             return (r, c, val)
         if prefer_far:
             cells = self.far_cells(cells) or cells
+        if evil and pick_value and not force_value:
+            # 'impossible': the worst cell AND value - even on the last free
+            # cell (the value still hurts). The 'next tile is 2/4' assist wins
+            # over it: then only the cell is chosen, as below
+            (r, c), val = self._worst_spawn(cells)
+            self.grid[r][c] = val
+            return (r, c, val)
         val = force_value if force_value else (4 if random.random()<0.1 else 2)
         # evil placement runs AFTER the 'far' filter so that assist still
         # constrains where the adversary may strike
@@ -1194,6 +1203,28 @@ class Board:
         if not worst:
             worst = brain.evil_cells(self.ranks(), n, val.bit_length() - 1, idx)
         return divmod(random.choice(worst), n)
+
+    def _worst_spawn(self, cells):
+        """Difficulty 'impossible': where the new tile lands AND which it is
+        (2 or 4) - the pair that hurts the player most; the engine's deep
+        search on 4x4 (desktop), else the brain's one-move look, as in the
+        browser. Equally bad pairs: one at random. Measured (4.12.2026,
+        research/evil_sim.py, 24 games): the engine itself as the player
+        reaches 64-256; 'evil' (75%, a random value) lets it reach 1024."""
+        n = self.size
+        idx = [r * n + c for r, c in cells]
+        worst = None
+        eng = engine_for(self.grid)
+        if eng is not None:
+            try:
+                worst = list(eng.worst_spawns(self.grid, idx))
+            except Exception:
+                worst = None
+        if not worst:
+            worst = [(i, 1 << rank) for i, rank in
+                     brain.evil_spawns(self.ranks(), n, (1, 2), idx)]
+        i, val = random.choice(worst) if worst else (random.choice(idx), 2)
+        return divmod(i, n), val
 
     def _line_moves(self, line):
         entries = [(v,i) for i,v in enumerate(line) if v!=0]
@@ -2394,6 +2425,7 @@ class Game:
         if self.pending_spawn is not None:
             fv, pe, at = self.pending_spawn
             s = self.board.spawn(force_value=fv, prefer_far=pe, at=at,
+                                 pick_value=self.cfg.get("difficulty") == "impossible",
                                  evil=(at is None and self.roll_evil()))
             if s: self.pop_tiles[(s[0],s[1])] = 1.0
             self.pending_spawn = None
@@ -3577,7 +3609,8 @@ class Game:
             [(L("grid_size"), [(4,"4\u00d74"),(5,"5\u00d75"),(6,"6\u00d76")],
               self.cfg["grid_size"]),
              (L("difficulty"), [("normal",L("diff_normal")),("hard",L("diff_hard")),
-                                ("evil",L("diff_evil"))], self.cfg.get("difficulty", "normal")),
+                                ("evil",L("diff_evil")),("impossible",L("diff_impossible"))],
+              self.cfg.get("difficulty", "normal")),
              (L("win_mode"), [(True,L("infinite")),(False,L("target"))], self.cfg["infinite"]),
              (L("resume_game"), on_off, self.cfg.get("resume_game", True))], rtl)
         y += 14

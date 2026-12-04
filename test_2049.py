@@ -875,6 +875,36 @@ class TestTipPhrases(unittest.TestCase):
 #  Evil difficulty (unchanged behavior)
 # ===========================================================================
 class TestEvilSpawn(unittest.TestCase):
+    def test_impossible_in_the_game_picks_cell_and_value_every_time(self):
+        # every new tile is evil, and its value is the computer's choice;
+        # the 'next tile is 2/4' assist still wins over the value
+        rows = [[64, 2, 8, 2], [128, 4, 4, 8], [256, 64, 0, 0], [512, 0, 0, 0]]
+        real = g._engine
+        self.assertEqual(g.DIFFICULTY_EVIL_P["impossible"], 1.0)
+        try:
+            for eng in (real, None):                  # with the engine, then the brain
+                g._engine = eng
+                b0 = board(rows)
+                n = 4
+                idx = [r * n + c for r, c in b0.empty_cells()]
+                if eng is not None:
+                    allowed = set(eng.worst_spawns(b0.grid, idx))
+                else:
+                    allowed = {(i, 1 << k) for i, k in g.brain.evil_spawns(b0.ranks(), n, (1, 2), idx)}
+                for _ in range(8):
+                    b = board(rows)
+                    r, c, v = b.spawn(evil=True, pick_value=True)
+                    self.assertIn((r * n + c, v), allowed)
+                b = board(rows)
+                r, c, v = b.spawn(force_value=2, evil=True, pick_value=True)
+                self.assertEqual(v, 2)                           # the assist wins
+                b = board([[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 0]])
+                r, c, v = b.spawn(evil=True, pick_value=True)  # the last cell: value still chosen
+                self.assertEqual((r, c), (3, 3))
+                self.assertIn(v, (2, 4))
+        finally:
+            g._engine = real
+
     def test_evil_cell_picks_worst_for_player(self):
         # a board with a really bad cell: a 2 next to the 512 in the corner
         # blocks the chain - the engine (4% worse than any other cell) and
@@ -1124,7 +1154,7 @@ class TestConfig(unittest.TestCase):
         self.assertFalse(g.Game._version_gt("0.9", "0.10"))
 
     def test_difficulty_table(self):
-        self.assertEqual(set(g.DIFFICULTY_EVIL_P), {"normal", "hard", "evil"})
+        self.assertEqual(set(g.DIFFICULTY_EVIL_P), {"normal", "hard", "evil", "impossible"})
         self.assertEqual(g.DIFFICULTY_EVIL_P["normal"], 0.0)
 
 
