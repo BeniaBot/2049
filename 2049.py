@@ -781,6 +781,7 @@ BOARD_SIZES = (4, 5, 6)
 # edges). A slow computer steps down on its own (Game._note_frame_time).
 RENDER_QUALITIES = (2.0, 1.0)     # 1.5 saved ~10% only: a non-integer shrink is costly too
 SLOW_FRAME = 0.012          # s: a frame drawn slower than this, typically, is too slow
+HITCH_FRAME = 0.08          # s: a frame this long is a stall an eye sees
 
 def _system_language():
     """The language a first run starts in: Hebrew when this computer speaks it
@@ -5354,9 +5355,18 @@ class Game:
         if len(ft) < 30:
             return
         slow = sorted(ft)[len(ft) // 2] > SLOW_FRAME
+        # A computer can draw a typical frame fast and still stall now and
+        # then, when the drawing uses up its share of the processor (measured
+        # on a capped one-core machine: frames of 300 ms every second move
+        # while the median was 5 ms - and none at all at the lower quality).
+        # Stalls in two windows running count as slow; one window can be a
+        # hiccup of another program.
+        hitchy = sum(1 for x in ft if x > HITCH_FRAME) >= 2
+        self._hitchy_runs = self._hitchy_runs + 1 if hitchy else 0
         ft.clear()
         lower = [q for q in RENDER_QUALITIES if q < self._quality]
-        if slow and lower:
+        if (slow or self._hitchy_runs >= 2) and lower:
+            self._hitchy_runs = 0
             self._set_quality(lower[0])
             self.cfg["render_quality"] = self._quality
             self._cfg_dirty = True
@@ -5373,6 +5383,7 @@ class Game:
 
     _force_draw = True
     _coach_behind = False
+    _hitchy_runs = 0
     _last_sig = None
     _last_draw = 0.0
 
