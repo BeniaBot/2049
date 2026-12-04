@@ -13,6 +13,7 @@ import os
 import sys
 import copy
 import math
+import atexit
 import threading
 import time
 from collections import deque
@@ -43,13 +44,49 @@ def engine_for(grid):
 # a file. Records how long each startup stage takes.
 _TRACE = os.environ.get("TWENTY49_TRACE")
 _T0 = time.perf_counter()
+# The lines wait in memory and a thread of their own writes them: opening
+# and closing the file on the window's thread is itself a stall on a weak
+# computer. A write that took long is noted, so the trace shows the file's
+# delays apart from the game's own.
+_trace_lines = []
+_trace_cv = threading.Condition()
+_trace_thread = None
+
+
+def _trace_flush():
+    with _trace_cv:
+        lines = _trace_lines[:]
+        del _trace_lines[:]
+    if not lines:
+        return
+    t0 = time.perf_counter()
+    try:
+        with open(_TRACE, "a", encoding="utf-8") as f:
+            f.write("".join(lines))
+    except Exception:
+        return
+    secs = time.perf_counter() - t0
+    if secs > 0.04:
+        with _trace_cv:
+            _trace_lines.append("%7.3f trace write %.0f ms\n" % (time.perf_counter() - _T0, secs * 1000))
+
+
+def _trace_run():
+    while True:
+        with _trace_cv:
+            _trace_cv.wait(0.5)
+        _trace_flush()
+
+
 def _trace(label):
+    global _trace_thread
     if _TRACE:
-        try:
-            with open(_TRACE, "a", encoding="utf-8") as f:
-                f.write("%7.3f %s\n" % (time.perf_counter() - _T0, label))
-        except Exception:
-            pass
+        with _trace_cv:
+            _trace_lines.append("%7.3f %s\n" % (time.perf_counter() - _T0, label))
+        if _trace_thread is None:
+            _trace_thread = threading.Thread(target=_trace_run, name="2049-trace", daemon=True)
+            _trace_thread.start()
+            atexit.register(_trace_flush)
 _trace("python + imports ready")
 # and, with TWENTY49_TRACE_INPUT too, every key, every move and every slow
 # frame (the clean-machine burst test reads this)
