@@ -233,13 +233,16 @@ STRINGS = {
         "reset_score_q":"לאפס את השיא של לוח {n}?",
         "puzzles":"חידות",
         "pilot":"טייס",
-        "pilot_task":"משימה",
+        "pilot_task":"העבר אריח",
         "pilot_one":"מהלך אחד",
-        "pilot_task_only4":"משימה עובדת רק בלוח 4×4",
         "pilot_settings":"הגדרות הטייס",
         "pp_sub":"משחק במקומך ומסדר את הלוח", "pp_start":"התחל לשחק",
-        "pp_hint_fast":"חושב רגע וזז מהר", "pp_hint_balanced":"חכם ועדיין זריז",
-        "pp_hint_thorough":"חושב הכי עמוק - לשיאים", "pp_hint_auto":"מעמיק רק כשההחלטה קשה",
+        "pp_new":"משחק חדש עם הטייס",
+        "pp_small":"בלוח {n} הטייס חלש יותר, ובוחר לבד איך לחשוב ואיפה לבנות. העברת אריח - רק בלוח 4×4.",
+        "pp_hint_fast":"מחשבה קצרה וזריזה", "pp_hint_balanced":"חכמה ועדיין זריזה",
+        "pp_hint_thorough":"הכי חזקה, וחושבת הכי הרבה", "pp_hint_auto":"מעמיקה רק כשההחלטה קשה - המומלצת",
+        "pilot_tip":"טייס - משחק במקומך", "pilot_tip_stop":"עצור את הטייס",
+        "pilot_pace_tip":"קצב: {p} · לחיצה מחליפה",
         "pp_corner":"פינה לאריח הגדול", "pp_c_any":"כל פינה",
         "pp_c_top_left":"שמאל למעלה", "pp_c_top_right":"ימין למעלה",
         "pp_c_bottom_left":"שמאל למטה", "pp_c_bottom_right":"ימין למטה",
@@ -249,20 +252,17 @@ STRINGS = {
         "pp_help1":"מרכז הלוח = כל פינה", "pp_help2":"נקודה = מקום השני בגודלו",
         "pilot_playing":"הטייס משחק · מהלך {n}", "pilot_moving":"הטייס מעביר את ה-{v} · מהלך {n}",
         "pilot_stop":"עצור",
-        "task_title":"משימה לטייס", "task_hint":"גרור אריח למשבצת שאליה הוא צריך להגיע",
+        "task_title":"העברת אריח", "task_hint":"גרור אריח למשבצת שאליה הוא צריך להגיע",
         "task_pick_to":"עכשיו בחר לאן", "task_ready":"ה-{v} יעבור לשם",
         "task_go":"יאללה", "task_cancel":"ביטול", "task_make_corner":"זו הפינה המועדפת שלי מעכשיו",
         "task_done":"בוצע! ה-{v} במקום", "task_unsafe":"עצרתי - הדרך לשם מסכנת עכשיו את המשחק. ההגה אצלך",
         "task_stuck":"לא הצלחתי להתקדם לשם - ההגה אצלך", "task_lost":"האריח השתנה בדרך - אפשר לנסות שוב",
         "task_error":"משהו השתבש - ההגה אצלך", "pilot_stopped":"הטייס עצר אחרי {n} מהלכים",
-        "ps_mode":"מהירות",
-        "ps_fast":"מהיר", "ps_balanced":"מאוזן", "ps_thorough":"יסודי", "ps_auto":"אוטומטי",
+        "ps_mode":"חשיבה",
+        "ps_fast":"קלה", "ps_balanced":"מאוזנת", "ps_thorough":"עמוקה", "ps_auto":"אוטומטית",
         "ps_pace":"קצב",
         "ps_calm":"רגוע", "ps_normal":"רגיל", "ps_quick":"מהיר",
-        
-        
-        "ps_in_best_d":"משחק שהטייס שיחק בו נכנס לשיא",
-        "ps_note":"בלוח 4×4 חושב מנוע החשיבה; בלוחות גדולים יותר - המוח של העצות, חלש יותר",
+        "ps_in_best_d":"לספור בשיא גם משחקים של הטייס",
         "puzzle_n":"חידה {i} מתוך {n}",
         "puzzle_goal":"הגיעו ל-{t} ב-{k} מהלכים",
         "moves_left":"נשארו {k} מהלכים",
@@ -482,13 +482,16 @@ STRINGS = {
         "reset_score_q":"Reset your {n} best?",
         "puzzles":"Puzzles",
         "pilot":"Pilot",
-        "pilot_task":"Task",
+        "pilot_task":"Move a tile",
         "pilot_one":"One move",
-        "pilot_task_only4":"Tasks work on a 4×4 board only",
         "pilot_settings":"Pilot settings",
         "pp_sub":"Plays the game for you", "pp_start":"Start playing",
-        "pp_hint_fast":"Thinks a moment, moves fast", "pp_hint_balanced":"Smart and still quick",
-        "pp_hint_thorough":"Thinks deepest - for records", "pp_hint_auto":"Goes deep only when the choice is hard",
+        "pp_new":"New game with the pilot",
+        "pp_small":"On a {n} board the pilot is weaker, and picks how to think and where to build by itself. Moving a tile: 4×4 only.",
+        "pp_hint_fast":"A short, quick think", "pp_hint_balanced":"Smart and still quick",
+        "pp_hint_thorough":"The strongest, and thinks the most", "pp_hint_auto":"Goes deep only when it's hard - recommended",
+        "pilot_tip":"Pilot - plays for you", "pilot_tip_stop":"Stop the pilot",
+        "pilot_pace_tip":"Pace: {p} · click to change",
         "pp_corner":"Corner for the biggest tile", "pp_c_any":"Any corner",
         "pp_c_top_left":"Top left", "pp_c_top_right":"Top right",
         "pp_c_bottom_left":"Bottom left", "pp_c_bottom_right":"Bottom right",
@@ -498,20 +501,17 @@ STRINGS = {
         "pp_help1":"Board centre = any corner", "pp_help2":"Dot = the 2nd biggest's place",
         "pilot_playing":"Pilot playing · move {n}", "pilot_moving":"Pilot moving the {v} · move {n}",
         "pilot_stop":"Stop",
-        "task_title":"A task for the pilot", "task_hint":"Drag a tile to the cell it should reach",
+        "task_title":"Move a tile", "task_hint":"Drag a tile to the cell it should reach",
         "task_pick_to":"Now pick where to", "task_ready":"The {v} goes there",
         "task_go":"Go", "task_cancel":"Cancel", "task_make_corner":"Make this my preferred corner",
         "task_done":"Done! The {v} is in place", "task_unsafe":"Stopped - the way there would risk the game now. Your turn",
         "task_stuck":"Could not get there - your turn", "task_lost":"The tile changed on the way - try again",
         "task_error":"Something went wrong - your turn", "pilot_stopped":"The pilot stopped after {n} moves",
-        "ps_mode":"Speed",
-        "ps_fast":"Fast", "ps_balanced":"Balanced", "ps_thorough":"Thorough", "ps_auto":"Auto",
+        "ps_mode":"Thinking",
+        "ps_fast":"Light", "ps_balanced":"Balanced", "ps_thorough":"Deep", "ps_auto":"Auto",
         "ps_pace":"Pace",
         "ps_calm":"Calm", "ps_normal":"Normal", "ps_quick":"Fast",
-        
-        
-        "ps_in_best_d":"Games the pilot played in count for your best",
-        "ps_note":"On a 4×4 board the engine thinks; on bigger boards the coach's brain, which is weaker",
+        "ps_in_best_d":"Count the pilot's games in your best",
         "puzzle_n":"Puzzle {i} of {n}",
         "puzzle_goal":"Make {t} in {k} moves",
         "moves_left":"{k} moves left",
@@ -2860,6 +2860,7 @@ class Game:
             if p < 1:
                 self._with_alpha(self._tip_rect(old), 1 - p, lambda: self._draw_tip(old))
         self._draw_fx_top()
+        self._pilot_hover()
 
         # in-game toast (settings confirmations etc. - never for assists)
         self._draw_toast()
@@ -4193,6 +4194,9 @@ class Game:
             # button, a move key or Esc stops it (and is not a move); any
             # other button stops it and does its own thing
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                pace_btn = getattr(self, "pilot_pace_btn", None)
+                if pace_btn and pace_btn.collidepoint(e.pos):
+                    self._cycle_pace(+1); return       # faster/slower - it flies on
                 stop_btn = getattr(self, "pilot_stop_btn", None)
                 if self.pilot_box.collidepoint(e.pos) or (stop_btn and stop_btn.collidepoint(e.pos)):
                     self.pilot_stop(); return
@@ -4205,6 +4209,10 @@ class Game:
                     self.pilot_stop(); return
                 if self.taps_for_key(e.key):
                     self.pilot_stop()
+                elif e.key in (pygame.K_PLUS, pygame.K_KP_PLUS, pygame.K_EQUALS):
+                    self._cycle_pace(+1, wrap=False); return
+                elif e.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+                    self._cycle_pace(-1, wrap=False); return
             elif e.type == pygame.MOUSEBUTTONUP:
                 self._drag_from = None
                 return
@@ -4260,9 +4268,10 @@ class Game:
             elif e.key in (pygame.K_DOWN,pygame.K_s): self.handle_move("down")
 
     # ==================================================================
-    #  The pilot (pilot2049): an icon on the game screen opens a menu -
-    #  autopilot, a task (a sketch of the board: drag a tile to its
-    #  target), and the pilot's settings. It decides; the game moves.    # ==================================================================
+    #  The pilot (pilot2049): an icon on the game screen opens its panel -
+    #  autopilot, one move, moving a tile (a sketch of the board: drag a
+    #  tile to its target), and its settings. It decides; the game moves.
+    # ==================================================================
     def _pilot_opts(self):
         c = self.cfg
         return {"mode": c.get("pilot_mode", "auto"), "corner": c.get("pilot_corner", "bottom_right"),
@@ -4390,7 +4399,8 @@ class Game:
         self._spark(rect.x + rect.w * 0.73, rect.y + rect.h * 0.27, rect.w * 0.12,
                     (255, 240, 220), -turn)
 
-    # ---- while it flies: a strip where the tip goes ----
+    # ---- while it flies: a strip where the tip goes - what it does, its
+    #      pace (a click changes it on the fly) and a stop ----
     def _draw_pilot_chip(self):
         L = self.L; rtl = self.is_rtl()
         bx0, by0, board_px, _, _ = self.board_geometry()
@@ -4400,7 +4410,8 @@ class Game:
         tt = self.f_tiny.render(self.shape(txt), True, TEXT_DARK)
         st = self.f_tiny.render(self.shape(L("pilot_stop")), True, TEXT_LIGHT)
         tw, sw = tt.get_width() / self.SS, st.get_width() / self.SS
-        bw = min(self.W - 48, 10 + 22 + 10 + tw + 14 + sw + 24 + 8)
+        pw = 44
+        bw = min(self.W - 48, 10 + 22 + 10 + tw + 14 + pw + 6 + sw + 24 + 8)
         bh = 36
         x = self.W / 2 - bw / 2
         y = by0 + board_px + 8
@@ -4408,19 +4419,66 @@ class Game:
         self.screen.card((243, 238, 252), card, radius=10, shadow=True)
         self.screen.rect((190, 172, 240), card, 1.5, border_radius=10)
         stop = pygame.Rect(0, y + 5, sw + 24, bh - 10)
+        pace = pygame.Rect(0, y + 5, pw, bh - 10)
         badge = pygame.Rect(0, y + 7, 22, 22)
         if rtl:
-            badge.right = card.right - 10; stop.x = card.x + 5
+            badge.right = card.right - 10; stop.x = card.x + 5; pace.x = stop.right + 6
             self.screen.blit(tt, (badge.x - 10 - tw, y + 9))
         else:
-            badge.x = card.x + 10; stop.right = card.right - 5
+            badge.x = card.x + 10; stop.right = card.right - 5; pace.right = stop.x - 6
             self.screen.blit(tt, (badge.right + 10, y + 9))
         sq = self._pilot_square(22, 22, 6)
         self.screen.surf.blit(sq, (round(badge.x * self.SS), round(badge.y * self.SS)))
         self._spark(badge.centerx, badge.centery, 7.5, (255, 255, 255), (time.monotonic() * 1.6) % (math.pi / 2))
-        self.screen.rect(BTN_BG, stop, border_radius=6)
+        mp = None if self._behind else self._mouse_logical()
+        on = lambda r: mp is not None and r.collidepoint(mp)
+        # the pace: one, two or three chevrons
+        self.screen.rect((220, 210, 248) if on(pace) else (232, 225, 250), pace, border_radius=6)
+        n = {"calm": 1, "normal": 2, "fast": 3}.get(self.cfg.get("pilot_pace", "normal"), 2)
+        for k in range(3):
+            cx = pace.centerx - 9 + 9 * k
+            col = (126, 92, 236) if k < n else (200, 190, 238)
+            self.screen.line(col, (cx - 3, pace.centery - 5), (cx + 2, pace.centery), 2.5)
+            self.screen.line(col, (cx + 2, pace.centery), (cx - 3, pace.centery + 5), 2.5)
+        self.screen.rect((120, 101, 84) if on(stop) else BTN_BG, stop, border_radius=6)
         self.screen.blit(st, (stop.centerx - sw / 2, stop.y + 4))
         self.pilot_stop_btn = stop
+        self.pilot_pace_btn = pace
+        self._chip_live = (stop, pace)            # for the hover, this frame
+
+    def _cycle_pace(self, step, wrap=True):
+        """The pilot's pace, one step: the chip's button goes round, the
+        + and - keys stop at the ends. It takes effect at the next move."""
+        order = self.PP_PACES
+        cur = self.cfg.get("pilot_pace", "normal")
+        i = order.index(cur) if cur in order else 1
+        j = (i + step) % len(order) if wrap else max(0, min(len(order) - 1, i + step))
+        if order[j] != cur:
+            self.cfg["pilot_pace"] = order[j]; save_config(self.cfg)
+
+    def _pilot_hover(self):
+        """On the game screen, under the mouse: the pilot's icon says what it
+        is (or that a click stops it), the pace button what it does; the hand
+        over both and over the stop."""
+        live, self._chip_live = getattr(self, "_chip_live", None), None
+        if self._behind:
+            return
+        mp = self._mouse_logical()
+        box = getattr(self, "pilot_box", None)
+        if mp is None or getattr(self, "_drag_from", None) is not None:
+            self._set_hand(False); return
+        hand = False
+        if box is not None and box.collidepoint(mp):
+            hand = True
+            self._bubble(self.L("pilot_tip_stop" if self.pilot.running else "pilot_tip"),
+                         box.centerx, box.bottom)
+        elif live:
+            stop, pace = live
+            hand = stop.collidepoint(mp) or pace.collidepoint(mp)
+            if pace.collidepoint(mp):
+                lab = {"calm": "ps_calm", "fast": "ps_quick"}.get(self.cfg.get("pilot_pace"), "ps_normal")
+                self._bubble(self.L("pilot_pace_tip").format(p=self.L(lab)), pace.centerx, pace.y, above=True)
+        self._set_hand(hand)
 
     # ---- the task window: a sketch of the board, drag a tile to its target ----
     def enter_task(self):
@@ -4500,14 +4558,18 @@ class Game:
         if self.state != "pilot_task":
             return
         self.state = "game"                   # the game behind, as it is
+        self._behind = True
         try:
             self.draw_game()
         finally:
             self.state = "pilot_task"
+            self._behind = False
         self._veil_screen()
         L = self.L; rtl = self.is_rtl()
         MUTED = (156, 141, 126)
         card, bx, by, side, gap, cell = self._task_geometry()
+        mp = self._mouse_logical()
+        hot = []
         self.screen.card((251, 248, 241), card, radius=20, shadow=True)
         # title, with the pilot's mark
         t = self.f_med.render(self.shape(L("task_title")), True, TEXT_DARK)
@@ -4539,6 +4601,20 @@ class Game:
                 continue
             self._sketch_tile(v, r)
         hov = self._task_cell_at(drag[1]) if drag else None
+        if not drag:
+            # under the mouse: a tile that can be picked up, or - with one
+            # picked - the cell it would go to
+            choosing = src is not None and dst is None
+            for i in range(16):
+                r = self._task_cell_rect(i)
+                if choosing and i != src:
+                    hot.append(r)
+                    if mp is not None and r.inflate(8, 8).collidepoint(mp):
+                        self.screen.rect((186, 168, 242), r.inflate(6, 6), 2, border_radius=11)
+                elif not choosing and g[i // 4][i % 4]:
+                    hot.append(r)
+                    if mp is not None and r.inflate(8, 8).collidepoint(mp) and i != src:
+                        self.screen.rect((244, 178, 130), r.inflate(6, 6), 2, border_radius=11)
         if src is not None:
             self.screen.rect(ACCENT, self._task_cell_rect(src).inflate(6, 6), 3, border_radius=11)
         for target in (dst, hov if hov != (drag[0] if drag else None) else None):
@@ -4570,16 +4646,20 @@ class Game:
             go.x = self.W / 2 + 6; no.right = self.W / 2 - 6
         else:
             no.x = self.W / 2 + 6; go.right = self.W / 2 - 6
+        on = lambda r: mp is not None and r.collidepoint(mp)
         self.task_go = Button(go, L("task_go"), self.f_small,
-                              base=ACCENT if ready else (222, 212, 200),
+                              base=(self.ACCENT_H if on(go) else ACCENT) if ready else (222, 212, 200),
                               text_col=TEXT_LIGHT if ready else (170, 158, 146))
-        self.task_cancel = Button(no, L("task_cancel"), self.f_small, base=(232, 223, 211), text_col=TEXT_DARK)
+        self.task_cancel = Button(no, L("task_cancel"), self.f_small,
+                                  base=(222, 211, 196) if on(no) else (232, 223, 211), text_col=TEXT_DARK)
         self.task_go.draw(self.screen); self.task_cancel.draw(self.screen)
+        hot += [no] + ([go] if ready else []) + ([self.task_corner_box] if self.task_corner_box else [])
+        self._set_hand(not drag and any(on(r) for r in hot))
 
     def _task_ev(self, e):
         if e.type == pygame.KEYDOWN:
             if e.key == pygame.K_ESCAPE:
-                self.state = "game"
+                self.state = "game"; self._set_hand(False)
             elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self.task_start()
             return
@@ -4587,7 +4667,7 @@ class Game:
             if not hasattr(self, "task_go"):
                 return                                 # not drawn yet
             if self.task_cancel.hit(e.pos):
-                self.state = "game"; return
+                self.state = "game"; self._set_hand(False); return
             if self.task_go.hit(e.pos):
                 self.task_start(); return
             box = getattr(self, "task_corner_box", None)
@@ -4623,7 +4703,7 @@ class Game:
             corner = pilotmod.corner_of(dst)
             if corner:
                 self.cfg["pilot_corner"] = corner; save_config(self.cfg)
-        self.state = "game"
+        self.state = "game"; self._set_hand(False)
         if self.pilot.start_task(self.board.grid, src, dst, self._pilot_opts()):
             self._pilot_ready_at = time.monotonic() + 0.2
         else:
@@ -4633,14 +4713,73 @@ class Game:
     #      game (modeled on the standalone pilot - one look, no sub-screens)
     PP_MODES = ("auto", "fast", "balanced", "thorough")
     PP_PACES = ("calm", "normal", "fast")
+    PP_H = 596              # the card on a 4x4 board; its top is the same on
+                            # every board, so the big button never moves (the
+                            # weak-computer probe clicks it at (280, 202))
+    SOFT, SOFT_H = (236, 226, 212), (226, 213, 195)        # a soft button, under the mouse
+    ACCENT_H = (222, 106, 50)
+    _behind = False         # the game drawn behind a card: no hover marks there
 
     def enter_pilot_panel(self, back):
         self._pilot_back = back
         self.state = "pilot"
 
+    def _leave_pilot_panel(self, to):
+        self.state = to
+        self._set_hand(False)
+
+    def _mouse_logical(self):
+        """The mouse in logical units, or None when it is not over the window."""
+        try:
+            if not pygame.mouse.get_focused():
+                return None
+            x, y = pygame.mouse.get_pos()
+        except pygame.error:
+            return None
+        return (x / self.view_scale, y / self.view_scale)
+
+    def _set_hand(self, on):
+        """The hand cursor over what a click does something with."""
+        if on != getattr(self, "_hand_on", False):
+            self._hand_on = on
+            try:
+                pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND if on
+                                        else pygame.SYSTEM_CURSOR_ARROW)
+            except (pygame.error, AttributeError, TypeError):
+                pass
+
+    def _bubble(self, text, cx, y, above=False):
+        """A small dark label pointing at (cx, y): under it, or above it."""
+        t = self.f_tiny.render(self.shape(text), True, TEXT_LIGHT)
+        w, h = t.get_width() / self.SS + 20, t.get_height() / self.SS + 8
+        x = max(8, min(self.W - 8 - w, cx - w / 2))
+        r = pygame.Rect(x, (y - h - 8) if above else (y + 8), w, h)
+        col = (96, 84, 74)
+        tip_y, d = (r.bottom, 5) if above else (r.top, -5)
+        self.screen.polygon(col, [(cx - 6, tip_y), (cx + 6, tip_y), (cx, tip_y + d)])
+        self.screen.rect(col, r, border_radius=7)
+        self.screen.blit(t, (r.x + 10, r.y + 4))
+
+    def _pp_small(self):
+        """A 5x5 or 6x6 board: the coach's brain flies it - the thinking and
+        the corner are not asked there, so the panel does not show them."""
+        return self.board.size != 4
+
+    def _pp_small_lines(self):
+        n = self.board.size
+        return self._wrap(self.L("pp_small").format(n="%d×%d" % (n, n)), self.f_tiny, 440 - 44 - 28)
+
+    def _pp_rows(self):
+        """Where the rows below the buttons go (from the card's top) and the
+        card's height."""
+        if not self._pp_small():
+            return {"pace": 330, "best": 538, "h": self.PP_H}
+        note_h = 20 * len(self._pp_small_lines()) + 18
+        pace = 214 + note_h + 18
+        return {"note": 214, "note_h": note_h, "pace": pace, "best": pace + 54, "h": pace + 54 + 38 + 22}
+
     def _pilot_panel_rect(self):
-        h = 596 + (0 if self.board.size == 4 else 44)
-        return pygame.Rect(60, (self.H - h) // 2, 440, h)
+        return pygame.Rect(60, (self.H - self.PP_H) // 2, 440, self._pp_rows()["h"])
 
     @staticmethod
     def _pp_neighbours(corner):
@@ -4674,20 +4813,44 @@ class Game:
             self.screen.line(col, (cx - 2, cy - 1), (cx + 4, cy - 6), 2)
             self.screen.polygon(col, [(cx + 7, cy - 9), (cx + 1, cy - 8), (cx + 5, cy - 3)])
 
+    def _pp_label(self, rect, kind, text, col, font):
+        """A button's mark and its words, centred together, in reading order."""
+        SS = self.SS
+        t = font.render(self.shape(text), True, col)
+        tw, th = t.get_width() / SS, t.get_height() / SS
+        gx = rect.centerx - (tw + 26) / 2
+        if self.is_rtl():
+            self.screen.blit(t, (gx, rect.centery - th / 2))
+            self._pp_glyph(kind, gx + tw + 18, rect.centery, col)
+        else:
+            self._pp_glyph(kind, gx + 8, rect.centery, col)
+            self.screen.blit(t, (gx + 26, rect.centery - th / 2))
+
     def draw_pilot_panel(self):
         if self.state != "pilot":
             return
         self.state = "game"                   # the game behind, as it is
+        self._behind = True
         try:
             self.draw_game()
         finally:
             self.state = "pilot"
+            self._behind = False
         self._veil_screen()
         L = self.L; rtl = self.is_rtl(); c = self.cfg; SS = self.SS
-        MUTED = (156, 141, 126); SOFT = (236, 226, 212); OFF = (170, 158, 146)
+        MUTED = (156, 141, 126); OFF = (170, 158, 146); SOFT = self.SOFT
         card = self._pilot_panel_rect()
         X0, X1, Y = card.x + 22, card.right - 22, card.y
+        rows = self._pp_rows()
         self.screen.card((251, 248, 241), card, radius=20, shadow=True)
+        mp = self._mouse_logical()
+        hot = []                              # what a click here does something with
+
+        def hv(r):
+            return mp is not None and r.collidepoint(mp)
+
+        def soft(r):
+            return self.SOFT_H if hv(r) else SOFT
 
         def put(s, y, a=X0, b=X1):
             """At the reading start of [a, b]."""
@@ -4711,122 +4874,132 @@ class Game:
         put(self.f_big.render(self.shape(L("pilot")), True, TEXT_DARK), Y + 12, *tx)
         put(self._clip_text(L("pp_sub"), self.f_tiny, 280, MUTED), Y + 50, *tx)
         cl = pygame.Rect(X0 if rtl else X1 - 32, Y + 18, 32, 32)
-        self.screen.rect(SOFT, cl, border_radius=8)
+        self.screen.rect(soft(cl), cl, border_radius=8)
         self.screen.line(TEXT_DARK, (cl.centerx - 6, cl.centery - 6), (cl.centerx + 6, cl.centery + 6), 2)
         self.screen.line(TEXT_DARK, (cl.centerx - 6, cl.centery + 6), (cl.centerx + 6, cl.centery - 6), 2)
         self.pp_close = cl
+        hot.append(cl)
 
-        # the big button, then one move and a task
+        # the big button - on a lost game it starts a new one, flown
         can = self.board.can_move()
         task_ok = self.task_possible()
         st = pygame.Rect(X0, Y + 80, X1 - X0, 60)
-        self.screen.rect(ACCENT if can else (214, 204, 192), st, border_radius=12)
-        t = self.f_med.render(self.shape(L("pp_start")), True, (255, 255, 255))
-        tw = t.get_width() / SS
-        gx = st.centerx - (tw + 26) / 2
-        if rtl:
-            self.screen.blit(t, (gx, st.centery - t.get_height() / SS / 2))
-            self._pp_glyph("auto", gx + tw + 18, st.centery, (255, 255, 255))
-        else:
-            self._pp_glyph("auto", gx + 8, st.centery, (255, 255, 255))
-            self.screen.blit(t, (gx + 26, st.centery - t.get_height() / SS / 2))
-        self.pp_actions = {"auto": (st, can)}
+        self.screen.rect(self.ACCENT_H if hv(st) else ACCENT, st, border_radius=12)
+        big = L("pp_start") if can else L("pp_new")
+        font = self.f_med if self.f_med.size(big)[0] / SS <= st.w - 60 else self.f_small
+        self._pp_label(st, "auto", big, (255, 255, 255), font)
+        self.pp_actions = {"auto": (st, True)}
+        hot.append(st)
+        # one move and moving a tile, side by side
         w2 = (X1 - X0 - 10) / 2
         for i, (key, label, ok) in enumerate((("one", L("pilot_one"), can),
                                               ("task", L("pilot_task"), task_ok))):
             x = (X1 - w2 - i * (w2 + 10)) if rtl else (X0 + i * (w2 + 10))
             b = pygame.Rect(x, Y + 152, w2, 44)
-            self.screen.rect(SOFT if ok else (243, 238, 231), b, border_radius=10)
-            col = TEXT_DARK if ok else OFF
-            lt = self.f_small.render(self.shape(label), True, col)
-            lw = lt.get_width() / SS
-            gx = b.centerx - (lw + 26) / 2
-            if rtl:
-                self.screen.blit(lt, (gx, b.centery - lt.get_height() / SS / 2))
-                self._pp_glyph(key, gx + lw + 18, b.centery, col)
-            else:
-                self._pp_glyph(key, gx + 8, b.centery, col)
-                self.screen.blit(lt, (gx + 26, b.centery - lt.get_height() / SS / 2))
+            self.screen.rect(soft(b) if ok else (243, 238, 231), b, border_radius=10)
+            self._pp_label(b, key, label, TEXT_DARK if ok else OFF, self.f_small)
             self.pp_actions[key] = (b, ok)
-            if key == "task" and not task_ok:
-                centre(self._clip_text(L("pilot_task_only4"), self.f_tiny, w2, MUTED),
-                       b.centerx, b.bottom + 12)
+            if ok:
+                hot.append(b)
 
-        # speed: four choices and one line on the chosen one
-        mode = c.get("pilot_mode", "auto")
-        put(self.f_tiny.render(self.shape(L("ps_mode")), True, MUTED), Y + 220)
-        bw = (X1 - X0 - 3 * 8) / 4
-        self.pp_modes = []
-        mf = self.f_small if all(self.f_small.size(L("ps_" + m))[0] / SS <= bw - 10
-                                 for m in self.PP_MODES) else self.f_tiny     # one size for all four
-        for i, m in enumerate(self.PP_MODES):
-            x = (X1 - bw - i * (bw + 8)) if rtl else (X0 + i * (bw + 8))
-            r = pygame.Rect(x, Y + 244, bw, 44)
-            sel = m == mode
-            self.screen.rect(BTN_BG if sel else SOFT, r, border_radius=10)
-            centre(fit(L("ps_" + m), bw - 10, TEXT_LIGHT if sel else TEXT_DARK, (mf,)), r.centerx, r.centery)
-            self.pp_modes.append((m, r))
-        put(self._clip_text(L("pp_hint_" + mode), self.f_tiny, X1 - X0, TEXT_DARK), Y + 296)
+        self.pp_modes, self.pp_cells = [], []
+        if self._pp_small():
+            # a bigger board: what is different there, instead of the choices
+            # it does not use
+            note = pygame.Rect(X0, Y + rows["note"], X1 - X0, rows["note_h"])
+            self.screen.rect((243, 236, 225), note, border_radius=10)
+            for k, ln in enumerate(self._pp_small_lines()):
+                put(self.f_tiny.render(self.shape(ln), True, TEXT_DARK), note.y + 9 + 20 * k,
+                    X0 + 14, X1 - 14)
+        else:
+            # thinking: four choices, and one line on the chosen one (or on the
+            # one under the mouse - what a click would pick)
+            mode = c.get("pilot_mode", "auto")
+            put(self.f_tiny.render(self.shape(L("ps_mode")), True, MUTED), Y + 220)
+            bw = (X1 - X0 - 3 * 8) / 4
+            mf = self.f_small if all(self.f_small.size(L("ps_" + m))[0] / SS <= bw - 10
+                                     for m in self.PP_MODES) else self.f_tiny     # one size for all four
+            shown = mode
+            for i, m in enumerate(self.PP_MODES):
+                x = (X1 - bw - i * (bw + 8)) if rtl else (X0 + i * (bw + 8))
+                r = pygame.Rect(x, Y + 244, bw, 44)
+                sel = m == mode
+                self.screen.rect(BTN_BG if sel else soft(r), r, border_radius=10)
+                centre(fit(L("ps_" + m), bw - 10, TEXT_LIGHT if sel else TEXT_DARK, (mf,)), r.centerx, r.centery)
+                self.pp_modes.append((m, r))
+                if not sel:
+                    hot.append(r)
+                    if hv(r):
+                        shown = m
+            put(self._clip_text(L("pp_hint_" + shown), self.f_tiny, X1 - X0,
+                                TEXT_DARK if shown == mode else MUTED), Y + 296)
 
         # pace: a small row
         pace = c.get("pilot_pace", "normal")
+        yp = Y + rows["pace"]
         pt = self.f_tiny.render(self.shape(L("ps_pace")), True, MUTED)
         pw = 76
         self.pp_paces = []
         for i, (p, lab) in enumerate(zip(self.PP_PACES, ("ps_calm", "ps_normal", "ps_quick"))):
             x = (X0 + (2 - i) * (pw + 6)) if rtl else (X1 - (3 - i) * pw - (2 - i) * 6)
-            r = pygame.Rect(x, Y + 330, pw, 32)
+            r = pygame.Rect(x, yp, pw, 32)
             sel = p == pace
-            self.screen.rect(BTN_BG if sel else SOFT, r, border_radius=8)
+            self.screen.rect(BTN_BG if sel else soft(r), r, border_radius=8)
             centre(fit(L(lab), pw - 8, TEXT_LIGHT if sel else TEXT_DARK, (self.f_tiny,)), r.centerx, r.centery)
             self.pp_paces.append((p, r))
-        put(pt, Y + 337)
+            if not sel:
+                hot.append(r)
+        put(pt, yp + 7)
 
-        # the corner: a little board - a corner = that corner, the centre =
-        # any corner, a dotted cell beside the corner = where the second
-        # biggest sits (a second click there: back to "by the board")
-        corner = c.get("pilot_corner", "bottom_right")
-        chain = c.get("pilot_chain", "any")
-        BS, G = 140, 6
-        cs = (BS - 5 * G) / 4
-        bd = pygame.Rect(X1 - BS if rtl else X0, Y + 380, BS, BS)
-        self.screen.rect(BOARD_BG, bd, border_radius=8)
-        ci = pilotmod.CORNER_CELLS.get(corner, -1)
-        ncol, nrow = self._pp_neighbours(corner)
-        chain_cell = ncol if chain == "column" else nrow if chain == "row" else -1
-        GOLD, SOFT_GOLD, CHAIN = (237, 194, 46), (237, 207, 114), (242, 177, 121)
-        self.pp_cells = []
-        for i in range(16):
-            r_, c_ = divmod(i, 4)
-            cell = pygame.Rect(bd.x + G + c_ * (cs + G), bd.y + G + r_ * (cs + G), cs, cs)
-            is_corner = i in (0, 3, 12, 15)
-            col = EMPTY_CELL
-            if i == ci:
-                col = GOLD
-            elif ci < 0 and is_corner:
-                col = SOFT_GOLD
-            elif i == chain_cell:
-                col = CHAIN
-            self.screen.rect(col, cell, border_radius=4)
-            if is_corner and i != ci and ci >= 0:
-                self.screen.rect((150, 132, 114), cell.inflate(-12, -12), 1.5, border_radius=3)
-            if i in (ncol, nrow) and i != chain_cell:
-                self.screen.circle((143, 122, 102), cell.center, 2.6)
-            self.pp_cells.append(cell)
-        tx = (X0, bd.x - 16) if rtl else (bd.right + 16, X1)
-        room = tx[1] - tx[0]
-        put(fit(L("pp_corner"), room, TEXT_DARK), Y + 384, *tx)
-        put(self._clip_text(L("pp_c_" + (corner if ci >= 0 else "any")), self.f_tiny, room, TEXT_DARK), Y + 418, *tx)
-        put(self._clip_text(self._pp_chain_name(corner, chain), self.f_tiny, room, TEXT_DARK), Y + 440, *tx)
-        put(self._clip_text(L("pp_help1"), self.f_tiny, room, MUTED), Y + 476, *tx)
-        put(self._clip_text(L("pp_help2"), self.f_tiny, room, MUTED), Y + 496, *tx)
+        if not self._pp_small():
+            # the corner: a little board - a corner = that corner, the centre =
+            # any corner, a dotted cell beside the corner = where the second
+            # biggest sits (a second click there: back to "by the board")
+            corner = c.get("pilot_corner", "bottom_right")
+            chain = c.get("pilot_chain", "any")
+            BS, G = 140, 6
+            cs = (BS - 5 * G) / 4
+            bd = pygame.Rect(X1 - BS if rtl else X0, Y + 380, BS, BS)
+            self.screen.rect(BOARD_BG, bd, border_radius=8)
+            ci = pilotmod.CORNER_CELLS.get(corner, -1)
+            ncol, nrow = self._pp_neighbours(corner)
+            chain_cell = ncol if chain == "column" else nrow if chain == "row" else -1
+            GOLD, SOFT_GOLD, CHAIN = (237, 194, 46), (237, 207, 114), (242, 177, 121)
+            for i in range(16):
+                r_, c_ = divmod(i, 4)
+                cell = pygame.Rect(bd.x + G + c_ * (cs + G), bd.y + G + r_ * (cs + G), cs, cs)
+                is_corner = i in (0, 3, 12, 15)
+                col = EMPTY_CELL
+                if i == ci:
+                    col = GOLD
+                elif ci < 0 and is_corner:
+                    col = SOFT_GOLD
+                elif i == chain_cell:
+                    col = CHAIN
+                self.screen.rect(col, cell, border_radius=4)
+                if is_corner and i != ci and ci >= 0:
+                    self.screen.rect((150, 132, 114), cell.inflate(-12, -12), 1.5, border_radius=3)
+                if i in (ncol, nrow) and i != chain_cell:
+                    self.screen.circle((143, 122, 102), cell.center, 2.6)
+                self.pp_cells.append(cell)
+                live = is_corner or i in (5, 6, 9, 10) or i in (ncol, nrow)
+                if live and i != ci:
+                    hot.append(cell)
+                    if hv(cell.inflate(4, 4)):
+                        self.screen.rect((255, 255, 255), cell.inflate(2, 2), 2, border_radius=5)
+            tx = (X0, bd.x - 16) if rtl else (bd.right + 16, X1)
+            room = tx[1] - tx[0]
+            put(fit(L("pp_corner"), room, TEXT_DARK), Y + 384, *tx)
+            put(self._clip_text(L("pp_c_" + (corner if ci >= 0 else "any")), self.f_tiny, room, TEXT_DARK), Y + 418, *tx)
+            put(self._clip_text(self._pp_chain_name(corner, chain), self.f_tiny, room, TEXT_DARK), Y + 440, *tx)
+            put(self._clip_text(L("pp_help1"), self.f_tiny, room, MUTED), Y + 476, *tx)
+            put(self._clip_text(L("pp_help2"), self.f_tiny, room, MUTED), Y + 496, *tx)
 
         # counted in the best?
         on = c.get("pilot_in_best", False)
-        self.pp_in_best = self._pref_checkbox(Y + 538, L("ps_in_best_d"), on, rtl, x=X0, w=X1 - X0)
-        if self.board.size != 4:
-            for k, ln in enumerate(self._wrap(L("ps_note"), self.f_tiny, X1 - X0)[:2]):
-                put(self.f_tiny.render(self.shape(ln), True, MUTED), Y + 590 + 20 * k)
+        self.pp_in_best = self._pref_checkbox(Y + rows["best"], L("ps_in_best_d"), on, rtl, x=X0, w=X1 - X0)
+        hot.append(self.pp_in_best)
+        self._set_hand(any(hv(r) for r in hot))
 
     def _pp_cell(self, i):
         c = self.cfg
@@ -4848,8 +5021,10 @@ class Game:
         save_config(c)
 
     def _pp_go(self, key):
-        self.state = "game"
+        self._leave_pilot_panel("game")
         if key == "auto":
+            if not self.board.can_move():
+                self.new_game()               # the game is lost: a new one, flown
             self.pilot_auto()
         elif key == "one":
             self.pilot_one()
@@ -4859,15 +5034,15 @@ class Game:
     def _pilot_panel_ev(self, e):
         if e.type == pygame.KEYDOWN:
             if e.key == pygame.K_ESCAPE:
-                self.state = self._pilot_back
-            elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self.board.can_move():
+                self._leave_pilot_panel(self._pilot_back)
+            elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self._pp_go("auto")
             return
         if e.type != pygame.MOUSEBUTTONDOWN or e.button != 1:
             return
         pos = e.pos
         if not self._pilot_panel_rect().collidepoint(pos) or self.pp_close.collidepoint(pos):
-            self.state = self._pilot_back; return
+            self._leave_pilot_panel(self._pilot_back); return
         for key, (r, ok) in self.pp_actions.items():
             if r.collidepoint(pos):
                 if ok:

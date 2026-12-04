@@ -1944,6 +1944,60 @@ class TestGameFlow(unittest.TestCase):
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.state = "game"
 
+    def test_the_pilot_panel_fits_the_board_and_the_moment(self):
+        """The big button stays where the weak-PC probe clicks it; a bigger
+        board shows no choices it does not use; a lost game flies a new one;
+        the pace changes while it flies, without stopping it."""
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "sound", "grid_size")}
+        press = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
+        draw = lambda: (setattr(gm, "_force_draw", True), gm.frame(1 / 60))
+        try:
+            gm.cfg.update(sound=False, pilot_pace="normal")
+            for lang in ("he", "en"):                                     # every hint whole, no "..."
+                for m in gm.PP_MODES:
+                    t = g.STRINGS[lang]["pp_hint_" + m]
+                    self.assertLessEqual(gm.f_tiny.size(t)[0] / gm.SS, 440 - 44, (lang, m))
+            for n in (4, 5, 6):
+                gm.cfg["grid_size"] = n; gm.new_game(); self.settle()
+                gm.enter_pilot_panel("game"); draw()
+                self.assertTrue(gm.pp_actions["auto"][0].collidepoint((280, 202)), n)
+                card = gm._pilot_panel_rect()
+                rects = [r for r, _ in gm.pp_actions.values()] + [r for _, r in gm.pp_paces] + [gm.pp_in_best]
+                for r in rects:
+                    self.assertTrue(card.contains(r), (n, r))
+                self.assertEqual(bool(gm.pp_modes), n == 4)               # 5x5, 6x6: no thinking...
+                self.assertEqual(bool(gm.pp_cells), n == 4)               # ...and no corner to pick
+                self.key(pygame.K_ESCAPE)
+            gm.cfg["grid_size"] = 4; gm.new_game(); self.settle()
+            # a lost game: the big button flies a new one
+            self.set_board([[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 8]])
+            self.assertFalse(gm.board.can_move())
+            gm.enter_pilot_panel("game"); draw()
+            self.assertFalse(gm.pp_actions["one"][1])
+            press(gm.pp_actions["auto"][0].center)
+            self.assertTrue(gm.board.can_move())
+            self.assertTrue(gm.pilot.running)
+            # while it flies: the chip's pace button goes round; + and - stop at the ends
+            draw()
+            press(gm.pilot_pace_btn.center)
+            self.assertEqual(gm.cfg["pilot_pace"], "fast")
+            self.assertTrue(gm.pilot.running)
+            press(gm.pilot_pace_btn.center)
+            self.assertEqual(gm.cfg["pilot_pace"], "calm")
+            self.key(pygame.K_MINUS)
+            self.assertEqual(gm.cfg["pilot_pace"], "calm")
+            self.key(pygame.K_PLUS); self.key(pygame.K_PLUS); self.key(pygame.K_PLUS)
+            self.assertEqual(gm.cfg["pilot_pace"], "fast")
+            self.assertTrue(gm.pilot.running)
+            press(gm.pilot_stop_btn.center)
+            self.assertFalse(gm.pilot.running)
+        finally:
+            gm.pilot.stop(None)
+            gm.cfg.update(saved)
+            gm._cfg_dirty = True; gm._flush_saves(force=True)
+            gm.state = "game"; gm.toast = None; gm.new_game(); self.settle()
+
     def test_tip_animations_are_short_and_stay_out_of_the_way(self):
         gm = self.game
         saved = gm.cfg.get("show_tips"), gm.cfg.get("sound"), gm.cfg.get("render_quality"), gm._quality
