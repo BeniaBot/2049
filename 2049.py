@@ -4273,11 +4273,17 @@ class Game:
             return
         if now < self._pilot_ready_at:
             return
+        t0 = time.perf_counter()
         r = p.tick(self.board.grid)
+        if _TRACE_INPUT and time.perf_counter() - t0 > 0.02:
+            _trace("pilot tick %.0f ms" % ((time.perf_counter() - t0) * 1000))
         if r is None:
             return
         if r[0] == "move":
+            t0 = time.perf_counter()
             self.handle_move(brain.DIR_NAMES[r[1]], by_pilot=True)
+            if _TRACE_INPUT and time.perf_counter() - t0 > 0.02:
+                _trace("pilot move %.0f ms" % ((time.perf_counter() - t0) * 1000))
             if not self.animating:             # it did not move: never loop on it
                 p.stop("error"); self._pilot_said("error")
         else:
@@ -5300,20 +5306,29 @@ class Game:
         """One frame: input already handled; advance, think, draw."""
         self._dt = dt
         self._draw_secs, self._draw_noted = 0.0, False
+        pc = time.perf_counter
+        t_ = [pc()]                         # where a slow frame went (the input trace)
         if self.animating:
             self.anim_time += dt
             if self.anim_time >= self.anim_dur: self.finish_move()
+        t_.append(pc())
         # the brain thinks only while nothing moves on screen
         self.analyst.set_ui_busy(bool(self.animating or self.pop_tiles))
         if self.toast:
             self.toast[1] -= 1
             if self.toast[1] <= 0: self.toast = None
         self._poll_brain()
+        t_.append(pc())
         self._tick_tip()
+        t_.append(pc())
         self._pilot_step()
+        t_.append(pc())
         if getattr(self, "update_status", "") == "apply":
             self._apply_update()
         self._flush_saves()
+        t_.append(pc())
+        self._frame_parts = [(n, t_[i + 1] - t_[i]) for i, n in
+                             enumerate(("slide end", "coach", "tip", "pilot", "saves"))]
         # Draw only when something on screen can have changed. A full frame is
         # a hi-res render plus a smooth downscale; idle, the game used to do
         # it 20 times a second for nothing (measured: ~18% of a core at rest -
@@ -5442,9 +5457,11 @@ class Game:
                     if ms > 40:
                         # where it went: the drawing (and whether it counted
                         # for the quality), or something else in the frame
-                        _trace("slow frame %.0f ms (draw %.0f%s, quality %.1f, stall runs %d)"
+                        parts = "".join(", %s %.0f" % (n, v * 1000) for n, v in
+                                        getattr(self, "_frame_parts", ()) if v >= 0.005)
+                        _trace("slow frame %.0f ms (draw %.0f%s%s, quality %.1f, stall runs %d)"
                                % (ms, self._draw_secs * 1000,
-                                  " counted" if self._draw_noted else "",
+                                  " counted" if self._draw_noted else "", parts,
                                   self._quality, self._hitchy_runs))
                 if not getattr(self, "_first_frame", False):
                     self._first_frame = True
