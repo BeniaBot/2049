@@ -68,9 +68,16 @@ class Pilot:
         self.lighter = None          # the level a slow computer brought it down to
         self._slow_runs = 0
         self._gen = 0                # a stop makes any late answer stale
-        self._job = None             # (gen, thread)
+        self._job = None             # (gen, work) - the board being thought about
         self._answer = None          # (gen, kind, payload, secs)
         self._lock = threading.Lock()
+        # one worker for the whole game, not a thread per move: starting a
+        # thread waits for it to take the interpreter lock, and on a weak
+        # computer with the coach thinking that wait froze the window for
+        # hundreds of ms (measured 4.12.2026)
+        self._cv = threading.Condition(self._lock)
+        self._todo = None
+        self._worker = None
 
     # ---- control ----
     @property
@@ -106,6 +113,7 @@ class Pilot:
         with self._lock:
             self._gen += 1
             self._job = None
+            self._todo = None
             self._answer = None
 
     def thinking(self):
@@ -164,15 +172,26 @@ class Pilot:
                     res = self._auto_move(grid, opts)
             except Exception:
                 res = ("end", "error")
-            secs = time.perf_counter() - t0
-            with self._lock:
+            return res, time.perf_counter() - t0
+
+        with self._cv:
+            self._job = self._todo = (gen, work)
+            if self._worker is None:
+                self._worker = threading.Thread(target=self._serve, name="pilot", daemon=True)
+                self._worker.start()
+            self._cv.notify()
+
+    def _serve(self):
+        while True:
+            with self._cv:
+                while self._todo is None:
+                    self._cv.wait()
+                gen, work = self._todo
+                self._todo = None
+            res, secs = work()
+            with self._cv:
                 if gen == self._gen:
                     self._answer = (gen, res[0], res[1], secs)
-
-        th = threading.Thread(target=work, name="pilot", daemon=True)
-        with self._lock:
-            self._job = (gen, th)
-        th.start()
 
     def _auto_move(self, grid, opts):
         if engine_ok(grid):

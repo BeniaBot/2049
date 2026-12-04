@@ -2355,6 +2355,15 @@ class Game:
             # assists that need one make it on the spot (_analysis_now)
             self._pending_coach.clear()
             return
+        if how != "new" and self.pilot.running:
+            # the pilot flies: no tip is shown, so no analysis after each of
+            # its moves - on a weak computer that thinking fought the pilot
+            # and the window for one core (measured: frames up to 1.5 s).
+            # One analysis when it lands catches the coach up (_pilot_step).
+            self._pending_coach.clear()
+            self._coach_behind = True
+            return
+        self._coach_behind = False
         self._pending_coach[self._board_tag] = how
         self.analyst.submit(self._board_tag, self.board.grid)
 
@@ -4113,6 +4122,9 @@ class Game:
     def _pilot_step(self):
         p = self.pilot
         if not p.running:
+            if self._coach_behind and not self.animating:
+                self._coach_behind = False
+                self._board_changed("resync")      # the coach looks again
             return
         if self.state != "game":
             p.stop("left"); return             # leaving the game screen lands it
@@ -5189,6 +5201,7 @@ class Game:
         self._force_draw = True
 
     _force_draw = True
+    _coach_behind = False
     _last_sig = None
     _last_draw = 0.0
 
