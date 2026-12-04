@@ -4453,16 +4453,14 @@ class Game:
         surf.blit(self._veil, (0, 0))
 
     def _sketch_tile(self, value, rect, lifted=False):
-        """A tile in pencil: a soft tint of its colour, an outline, the number."""
-        base = TILE_COLORS.get(value, TILE_COLORS.get(2048, ACCENT)) if value else None
-        if base is not None:
-            tint = tuple(int(255 - (255 - ch) * 0.42) for ch in base)
+        """A tile as the board shows it - its own colour and number colour
+        (a pale 'pencil' tint made the sketch look like another board)."""
+        if value:
             if lifted:
                 self.screen.rect((150, 130, 110), rect.move(2, 3), border_radius=9)
-            self.screen.rect(tint, rect, border_radius=9)
-            self.screen.rect((120, 108, 96), rect, 2, border_radius=9)
+            self.screen.rect(tile_color(value), rect, border_radius=9)
             f = self.f_med if value < 1000 else self.f_small if value < 10000 else self.f_tiny
-            t = f.render(str(value), True, (92, 84, 76))
+            t = f.render(str(value), True, tile_text_color(value))
             self.screen.blit(t, (rect.centerx - t.get_width() / 2 / self.SS,
                                  rect.centery - t.get_height() / 2 / self.SS))
         else:
