@@ -1881,10 +1881,10 @@ class TestGameFlow(unittest.TestCase):
 
     def test_the_autopilot_plays_stops_and_does_not_count(self):
         gm = self.game
-        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_in_best", "active_profile", "sound")}
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_in_best", "active_profile", "sound", "pilot_on")}
         hs, bt = dict(gm.cfg["highscores"]), dict(gm.cfg.get("best_tiles", {}))
         try:
-            gm.cfg.update(pilot_pace="fast", active_profile=0, sound=False)
+            gm.cfg.update(pilot_pace="fast", active_profile=0, sound=False, pilot_on=True)
             gm.new_game()
             self.assertFalse(gm.pilot.running)
             gm.frame(1 / 60)
@@ -1966,9 +1966,9 @@ class TestGameFlow(unittest.TestCase):
 
     def test_one_move_by_the_pilot_then_the_wheel_is_back(self):
         gm = self.game
-        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "sound")}
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "sound", "pilot_on")}
         try:
-            gm.cfg.update(pilot_pace="normal", sound=False)
+            gm.cfg.update(pilot_pace="normal", sound=False, pilot_on=True)
             gm.new_game(); self.settle()
             click = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
             click(gm.pilot_box.center)
@@ -2034,14 +2034,14 @@ class TestGameFlow(unittest.TestCase):
         """One panel: start, one move, a task; speed, pace, the corner on a
         little board, counted in the best. From the game and from settings."""
         gm = self.game
-        keys = ("pilot_mode", "pilot_pace", "pilot_corner", "pilot_chain", "pilot_in_best")
+        keys = ("pilot_mode", "pilot_pace", "pilot_corner", "pilot_chain", "pilot_in_best", "pilot_on")
         saved = {k: gm.cfg.get(k) for k in keys}
         press = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
         draw = lambda: (setattr(gm, "_force_draw", True), gm.frame(1 / 60))
         try:
             for lang in ("he", "en"):
                 gm.cfg["language"] = lang
-                gm.cfg.update(pilot_corner="bottom_right", pilot_chain="any")
+                gm.cfg.update(pilot_corner="bottom_right", pilot_chain="any", pilot_on=True)
                 gm.state = "game"; gm.enter_pilot_panel("game"); draw()     # (no pilot window: the panel)
                 self.assertEqual(gm.state, "pilot"); draw()
                 self.assertIs(gm.cfg["pilot_in_best"], False)            # off unless asked
@@ -2072,7 +2072,7 @@ class TestGameFlow(unittest.TestCase):
                 for r in rects:                                           # all of it in the card
                     self.assertTrue(card.contains(r), (lang, r))
                 self.assertTrue(0 <= card.x and card.right <= gm.W and 0 <= card.y and card.bottom <= gm.H)
-                gm.cfg.update(saved)
+                gm.cfg.update(saved); gm.cfg["pilot_on"] = True
                 self.key(pygame.K_ESCAPE)
                 self.assertEqual(gm.state, "game")                       # back where it came from
                 draw()
@@ -2147,7 +2147,7 @@ class TestGameFlow(unittest.TestCase):
         keeps its settings, and the settings' switch takes it all away."""
         gm = self.game
         saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_mode", "pilot_corner", "pilot_chain",
-                                            "sound", "grid_size", "pilot_on")}
+                                            "sound", "grid_size", "pilot_on", "pilot_warned")}
         press = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
         draw = lambda: (setattr(gm, "_force_draw", True), gm.frame(1 / 60))
 
@@ -2268,8 +2268,27 @@ class TestGameFlow(unittest.TestCase):
             self.assertIsNone(gm.s_pilot_best)               # off: no box
             gm.state = "game"; draw()
             self.assertEqual(gm.pilot_box.w, 0)
+            # on again: the first time, a warning; "not now" keeps it off
+            self.assertFalse(g.default_config()["pilot_on"])  # a new player starts without it
+            gm.cfg["pilot_warned"] = False
             gm.state = "settings"; draw()
             press(gm.s_pilot.rect.center)                    # anywhere on the row
+            self.assertFalse(gm.cfg["pilot_on"])
+            self.assertEqual(gm._confirm[1], "pilot_on")
+            draw()
+            self.assertEqual(gm.cfm_no.label, gm.L("pilot_warn_no"))
+            self.key(pygame.K_ESCAPE)
+            self.assertIsNone(gm._confirm)
+            self.assertFalse(gm.cfg["pilot_on"])
+            self.assertFalse(gm.cfg["pilot_warned"])
+            press(gm.s_pilot.rect.center); draw()
+            press(gm.cfm_yes.rect.center)                    # read it, and yes
+            self.assertTrue(gm.cfg["pilot_on"])
+            self.assertTrue(gm.cfg["pilot_warned"])
+            draw(); press(gm.s_pilot_switch.center)
+            self.assertFalse(gm.cfg["pilot_on"])
+            draw(); press(gm.s_pilot.rect.center)            # read once: no warning again
+            self.assertIsNone(gm._confirm)
             self.assertTrue(gm.cfg["pilot_on"])
             gm.state = "game"; draw()
             self.assertGreater(gm.pilot_box.w, 0)

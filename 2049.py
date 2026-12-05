@@ -237,6 +237,9 @@ STRINGS = {
         "pilot_task":"העבר אריח",
         "pilot_one":"מהלך אחד",
         "pilot_settings":"הגדרות הטייס", "pilot_row":"טייס", "pilot_in_best_short":"נספר בשיא",
+        "pilot_warn_q":"להדליק את הטייס?",
+        "pilot_warn_body":"שחקנים רבים שהיו מכורים למשחק איבדו בו כל טעם אחרי שראו את הטייס בפעולה. את מה שרואים כאן, קשה לשכוח.",
+        "pilot_warn_yes":"כן, להדליק", "pilot_warn_no":"לא עכשיו",
         "pp_sub":"משחק בשבילך, או רק עוזר כשצריך", "pp_start":"התחל לשחק",
         "pp_on":"טייס במשחק", "pp_on_d":"כפתור מטוס במסך, וחלון טייס משלו",
         "pp_on_note":"לחיצה על המטוס פותחת את חלון הטייס ליד המשחק",
@@ -502,6 +505,9 @@ STRINGS = {
         "pilot_task":"Move a tile",
         "pilot_one":"One move",
         "pilot_settings":"Pilot settings", "pilot_row":"Pilot", "pilot_in_best_short":"In your best",
+        "pilot_warn_q":"Turn on the pilot?",
+        "pilot_warn_body":"Many players who were hooked on the game lost all taste for it after watching the pilot in action. What you see here is hard to unsee.",
+        "pilot_warn_yes":"Yes, turn it on", "pilot_warn_no":"Not now",
         "pp_sub":"Plays for you, or just helps when needed", "pp_start":"Start playing",
         "pp_on":"The pilot", "pp_on_d":"A plane button, and a window of its own",
         "pp_on_note":"A click on the plane opens the pilot's window",
@@ -914,8 +920,9 @@ def default_config():
         "pilot_chain": "any", "pilot_guard": True, "pilot_relocate": True,
         "pilot_in_best": False,
         # the pilot at all: off, no plane on the game screen (some players
-        # want none of it - it takes the fun away)
-        "pilot_on": True,
+        # want none of it - it takes the fun away). Off until the player turns
+        # it on; the first time, a word of warning (pilot_warned once read)
+        "pilot_on": False, "pilot_warned": False,
         "puzzles_solved": [], "puzzle_at": 0, "puzzle_tip": 0,
         "profiles":[
             {"map":{}},
@@ -1019,7 +1026,7 @@ def _sanitize_config(cfg):
          and 0 <= v < len(PUZZLES))
     pick("puzzle_tip", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 6)
     for k in ("sound", "infinite", "show_tips", "resume_game", "persist_cheats",
-              "count_cheats_in_best"):
+              "count_cheats_in_best", "pilot_on", "pilot_warned", "pilot_in_best"):
         pick(k, lambda v: isinstance(v, bool))
     hs = cfg.get("highscores")
     hs = hs if isinstance(hs, dict) else {}
@@ -2879,7 +2886,7 @@ class Game:
         self.game_buttons["puzzles"].draw(self.screen)
         # the pilot: a paper plane left of the board size - only when the
         # pilot is on at all (the settings can take it away)
-        if self.cfg.get("pilot_on", True):
+        if self.cfg.get("pilot_on", False):
             self.pilot_box = pygame.Rect(self.sel_box.x - 10 - 42, sel_y, 42, 42)
             self._pilot_icon(self.pilot_box, self.pilot.running, hover=True)
         else:
@@ -3865,7 +3872,7 @@ class Game:
         fw_ = self.W - 2*M - 12 - pw_
         prow = pygame.Rect((self.W - M - pw_) if rtl else M, y, pw_, 46)
         frow = pygame.Rect(M if rtl else (M + pw_ + 12), y, fw_, 46)
-        on = self.cfg.get("pilot_on", True)
+        on = self.cfg.get("pilot_on", False)
         self.screen.card(CARD_BG, prow, radius=14, shadow=True)
         self.s_pilot = Button(prow, "", self.f_small)
         cy = prow.centery
@@ -4715,8 +4722,10 @@ class Game:
         lk = self.plink
         if lk is None:
             if (not self._link_env_opened and self.state == "game"
-                    and os.environ.get("TWENTY49_PILOT_FLY") and self.cfg.get("pilot_on", True)):
-                self._link_env_opened = True      # a test with no mouse: open it once, it flies
+                    and os.environ.get("TWENTY49_PILOT_FLY")):
+                # a test with no mouse asks for it by name (a clean config has it
+                # off): open it once, it flies
+                self._link_env_opened = True
                 self.open_pilot()
             return
         for m in lk.poll():
@@ -5347,7 +5356,7 @@ class Game:
             self.pp_actions = {}
         else:
             self._pp_buttons(X0, X1, Y, rtl, hv, soft, hot)
-        pilot_on = c.get("pilot_on", True) or not self._pp_settings()
+        pilot_on = c.get("pilot_on", False) or not self._pp_settings()
         # off: only the close and the switch do anything
         self._pp_rest(card, X0, X1, Y, rows, rtl, hv, soft, hot if pilot_on else [],
                       put, centre, fit, MUTED, OFF, pilot_on)
@@ -5357,7 +5366,7 @@ class Game:
     def _pp_switch_row(self, X0, X1, Y, rtl, hv, hot):
         """The pilot at all: a row with a switch (and a line on what it means)."""
         L = self.L; SS = self.SS; MUTED = (156, 141, 126)
-        on = self.cfg.get("pilot_on", True)
+        on = self.cfg.get("pilot_on", False)
         row = pygame.Rect(X0, Y + 80, X1 - X0, 66)
         self.screen.rect(self.SOFT_H if hv(row) else self.SOFT, row, border_radius=12)
         sw = pygame.Rect(0, row.centery - 15, 54, 30)
@@ -5559,14 +5568,14 @@ class Game:
             self._leave_pilot_panel(self._pilot_back); return
         if self._pp_settings():
             if getattr(self, "pp_switch", None) is not None and self.pp_switch.collidepoint(pos):
-                on = not self.cfg.get("pilot_on", True)
+                on = not self.cfg.get("pilot_on", False)
                 self.cfg["pilot_on"] = on
                 save_config(self.cfg)
                 if not on:                         # off: whatever flies lands
                     self.pilot.stop(None)
                     self._link_close()
                 return
-            if not self.cfg.get("pilot_on", True):
+            if not self.cfg.get("pilot_on", False):
                 return
         for key, (r, ok) in self.pp_actions.items():
             if r.collidepoint(pos):
@@ -5629,27 +5638,53 @@ class Game:
             self.cfg.setdefault("best_tiles", {})[str(self.board.size)] = 0
             save_config(self.cfg)
             self.toast = [self.L("done_reset"), 150]
+        elif which == "pilot_on":                  # read the warning once, then on
+            self.cfg["pilot_on"] = self.cfg["pilot_warned"] = True
+            save_config(self.cfg)
+
+    def _pilot_switch(self):
+        """The settings' pilot switch. Off by default; the first time it is
+        turned on, a word of warning first (a player who has watched it play
+        may not enjoy playing alone again)."""
+        on = not self.cfg.get("pilot_on", False)
+        if on and not self.cfg.get("pilot_warned", False):
+            self._confirm = (self.L("pilot_warn_q"), "pilot_on", self.L("pilot_warn_body"))
+            return
+        self.cfg["pilot_on"] = on
+        save_config(self.cfg)
+        if not on:                                   # off: whatever flies lands
+            self.pilot.stop(None)
+            self._link_close()
 
     def _draw_confirm(self):
         L = self.L
-        q, _ = self._confirm
+        q, which = self._confirm[0], self._confirm[1]
+        body = self._confirm[2] if len(self._confirm) > 2 else None
         dim = pygame.Surface(self._render_surf.get_size(), pygame.SRCALPHA)
         dim.fill((30, 26, 22, 180)); self.screen.surf.blit(dim, (0, 0))
-        dw, dh = 400, 180
+        dw = 400 if body is None else 440
+        lines = self._wrap(body, self.f_tiny, dw - 70) if body else []
+        lh = 23
+        dh = 180 if body is None else 172 + lh * len(lines)
         dx, dy = (self.W-dw)//2, (self.H-dh)//2
         self.screen.rect(BG, (dx, dy, dw, dh), border_radius=16)
         self.screen.rect(ACCENT, (dx, dy, dw, 6), border_radius=6)
         cx = self.W//2
         qt = self.f_small.render(self.shape(q), True, TEXT_DARK)
-        self.screen.blit(qt, (cx-qt.get_width()/2/self.SS, dy+50))
-        yesw = self.f_small.size(L("yes"))[0]/self.SS + 50
-        now = self.f_small.size(L("no"))[0]/self.SS + 50
+        self.screen.blit(qt, (cx-qt.get_width()/2/self.SS, dy+(50 if body is None else 34)))
+        for i, ln in enumerate(lines):            # the warning, softer, under the question
+            t = self.f_tiny.render(self.shape(ln), True, (138, 124, 110))
+            self.screen.blit(t, (cx - t.get_width()/2/self.SS, dy + 74 + i*lh))
+        yes, no = ((L("pilot_warn_yes"), L("pilot_warn_no")) if which == "pilot_on"
+                   else (L("yes"), L("no")))
+        yesw = self.f_small.size(yes)[0]/self.SS + 50
+        now = self.f_small.size(no)[0]/self.SS + 50
         gap = 16; total = yesw+now+gap; bx = cx-total/2; by = dy+dh-58
         # reading order: 'yes' first - on the right in Hebrew, as in the browser
         yx, nx = (bx+now+gap, bx) if self.is_rtl() else (bx, bx+yesw+gap)
-        self.cfm_yes = Button((yx, by, yesw, 44), L("yes"), self.f_small,
+        self.cfm_yes = Button((yx, by, yesw, 44), yes, self.f_small,
                               base=ACCENT, text_col=TEXT_LIGHT)
-        self.cfm_no = Button((nx, by, now, 44), L("no"), self.f_small,
+        self.cfm_no = Button((nx, by, now, 44), no, self.f_small,
                              base=BTN_BG, text_col=TEXT_LIGHT)
         self.cfm_yes.draw(self.screen); self.cfm_no.draw(self.screen)
 
@@ -5711,13 +5746,7 @@ class Game:
                 self.cfg["pilot_in_best"] = not self.cfg.get("pilot_in_best", False)
                 save_config(self.cfg); return
             if hasattr(self, "s_pilot") and self.s_pilot.hit(e.pos):
-                on = not self.cfg.get("pilot_on", True)      # the whole row is its switch
-                self.cfg["pilot_on"] = on
-                save_config(self.cfg)
-                if not on:                                   # off: whatever flies lands
-                    self.pilot.stop(None)
-                    self._link_close()
-                return
+                self._pilot_switch(); return                 # the whole row is its switch
             if hasattr(self,"a_recheck") and self.a_recheck.collidepoint(e.pos):
                 self._start_update_check(); return
             if getattr(self, "s_article", None) is not None and self.s_article.hit(e.pos):
