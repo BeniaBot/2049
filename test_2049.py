@@ -2042,8 +2042,7 @@ class TestGameFlow(unittest.TestCase):
             for lang in ("he", "en"):
                 gm.cfg["language"] = lang
                 gm.cfg.update(pilot_corner="bottom_right", pilot_chain="any")
-                gm.state = "settings"; draw()
-                press(gm.s_pilot.rect.center)
+                gm.state = "game"; gm.enter_pilot_panel("game"); draw()     # (no pilot window: the panel)
                 self.assertEqual(gm.state, "pilot"); draw()
                 self.assertIs(gm.cfg["pilot_in_best"], False)            # off unless asked
                 press(dict(gm.pp_modes)["gentle"].center); draw()
@@ -2075,8 +2074,8 @@ class TestGameFlow(unittest.TestCase):
                 self.assertTrue(0 <= card.x and card.right <= gm.W and 0 <= card.y and card.bottom <= gm.H)
                 gm.cfg.update(saved)
                 self.key(pygame.K_ESCAPE)
-                self.assertEqual(gm.state, "settings")                   # back where it came from
-                gm.state = "game"; draw()
+                self.assertEqual(gm.state, "game")                       # back where it came from
+                draw()
                 press(gm.pilot_box.center)
                 self.assertEqual(gm.state, "pilot"); draw()
                 press((5, 5))                                             # a click outside closes it
@@ -2251,24 +2250,26 @@ class TestGameFlow(unittest.TestCase):
             self.assertEqual(gm.state, "pilot")
             self.key(pygame.K_ESCAPE)
             gm.cfg["grid_size"] = 4; gm.new_game(); self.settle()
-            # the settings: the switch on top; off closes its window, greys the
-            # rest and takes the plane off the game screen
-            gm.enter_pilot_panel("settings"); draw()
-            self.assertEqual(gm.pp_actions, {})
-            press(gm.pp_switch.center)
+            # the settings: one row - a switch (the whole row), and when on a
+            # small box for the best; off closes its window and takes the plane
+            # off the game screen. Everything else is in the pilot's own window.
+            gm.state = "settings"; draw()
+            self.assertIsNotNone(gm.s_pilot_best)
+            best = gm.cfg["pilot_in_best"]
+            press(gm.s_pilot_best.center); draw()
+            self.assertEqual(gm.cfg["pilot_in_best"], not best)
+            self.assertTrue(gm.cfg["pilot_on"])              # the box is not the switch
+            press(gm.s_pilot_switch.center)
             self.assertFalse(gm.cfg["pilot_on"])
+            self.assertEqual(gm.state, "settings")
             self.assertTrue(fake.closed)
             self.assertIsNone(gm.plink)
             draw()
-            mode = gm.cfg["pilot_mode"]
-            press(dict(gm.pp_modes)[next(m for m in gm.PP_MODES if m != mode)].center)
-            self.assertEqual(gm.cfg["pilot_mode"], mode)        # greyed: nothing there works
-            self.key(pygame.K_ESCAPE)
-            self.assertEqual(gm.state, "settings")
+            self.assertIsNone(gm.s_pilot_best)               # off: no box
             gm.state = "game"; draw()
             self.assertEqual(gm.pilot_box.w, 0)
-            gm.enter_pilot_panel("settings"); draw()
-            press(gm.pp_switch.center)
+            gm.state = "settings"; draw()
+            press(gm.s_pilot.rect.center)                    # anywhere on the row
             self.assertTrue(gm.cfg["pilot_on"])
             gm.state = "game"; draw()
             self.assertGreater(gm.pilot_box.w, 0)

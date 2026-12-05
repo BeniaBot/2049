@@ -236,8 +236,8 @@ STRINGS = {
         "pilot":"טייס",
         "pilot_task":"העבר אריח",
         "pilot_one":"מהלך אחד",
-        "pilot_settings":"הגדרות הטייס",
-        "pp_sub":"משחק במקומך ומסדר את הלוח", "pp_start":"התחל לשחק",
+        "pilot_settings":"הגדרות הטייס", "pilot_row":"טייס", "pilot_in_best_short":"נספר בשיא",
+        "pp_sub":"משחק בשבילך, או רק עוזר כשצריך", "pp_start":"התחל לשחק",
         "pp_on":"טייס במשחק", "pp_on_d":"כפתור מטוס במסך, וחלון טייס משלו",
         "pp_on_note":"לחיצה על המטוס פותחת את חלון הטייס ליד המשחק",
         "pp_off_note":"כבוי: אין כפתור טייס, והמשחק כולו שלך",
@@ -246,7 +246,7 @@ STRINGS = {
         "pp_hint_fast":"מחשבה קצרה וזריזה", "pp_hint_balanced":"חכמה ועדיין זריזה",
         "pp_hint_thorough":"הכי חזקה, וחושבת הכי הרבה", "pp_hint_auto":"הכי חזקה: חושבת לעומק, ועוד יותר כשההחלטה קשה",
         "pp_hint_gentle":"חושבת פחות - למחשב חלש",
-        "pilot_tip":"טייס - משחק במקומך", "pilot_tip_stop":"עצור את הטייס",
+        "pilot_tip":"טייס - משחק בשבילך או עוזר", "pilot_tip_stop":"עצור את הטייס",
         "pilot_pace_tip":"קצב: {p} · לחיצה מחליפה",
         "pp_corner":"פינה לאריח הגדול", "pp_c_any":"כל פינה",
         "pp_c_top_left":"שמאל למעלה", "pp_c_top_right":"ימין למעלה",
@@ -501,8 +501,8 @@ STRINGS = {
         "pilot":"Pilot",
         "pilot_task":"Move a tile",
         "pilot_one":"One move",
-        "pilot_settings":"Pilot settings",
-        "pp_sub":"Plays the game for you", "pp_start":"Start playing",
+        "pilot_settings":"Pilot settings", "pilot_row":"Pilot", "pilot_in_best_short":"In your best",
+        "pp_sub":"Plays for you, or just helps when needed", "pp_start":"Start playing",
         "pp_on":"The pilot", "pp_on_d":"A plane button, and a window of its own",
         "pp_on_note":"A click on the plane opens the pilot's window",
         "pp_off_note":"Off: no pilot button - the game is all yours",
@@ -511,7 +511,7 @@ STRINGS = {
         "pp_hint_fast":"A short, quick think", "pp_hint_balanced":"Smart and still quick",
         "pp_hint_thorough":"The strongest, and thinks the most", "pp_hint_auto":"The strongest: thinks deep, deeper when it's hard",
         "pp_hint_gentle":"Thinks less - for a weak computer",
-        "pilot_tip":"Pilot - plays for you", "pilot_tip_stop":"Stop the pilot",
+        "pilot_tip":"Pilot - plays for you, or helps", "pilot_tip_stop":"Stop the pilot",
         "pilot_pace_tip":"Pace: {p} · click to change",
         "pp_corner":"Corner for the biggest tile", "pp_c_any":"Any corner",
         "pp_c_top_left":"Top left", "pp_c_top_right":"Top right",
@@ -3858,38 +3858,63 @@ class Game:
         #     above, the whole row opens it; its hint and a chevron on the far
         #     side (it used to be a button with a caption stuck under it) ---
         MUTED = (156, 141, 126)
-        half = (self.W - 2*M - 12) / 2
-        for i, (attr, key) in enumerate((("s_pilot", "pilot_settings"), ("s_prefs", "preferences"))):
-            slot = i if rtl else 1 - i            # the pilot first, in reading order
-            prow = pygame.Rect(M + slot * (half + 12), y, half, 46)
-            self.screen.card(CARD_BG, prow, radius=14, shadow=True)
-            setattr(self, attr, Button(prow, "", self.f_small))
-            lab = self.f_small.render(self.shape(L(key)), True, TEXT_DARK)
-            lw = lab.get_width()/self.SS
-            cy = prow.centery
-            ic = pygame.Rect(0, cy - 13, 26, 26) if attr == "s_pilot" else None
-            if rtl:                               # onward is to the left
-                lx = prow.right - 16 - lw
-                if ic:
-                    ic.right = prow.right - 12; lx = ic.x - 8 - lw
-                self.screen.blit(lab, (lx, cy - 11))
-                cx = prow.x + 20
-                self.screen.line(MUTED, (cx + 3, cy - 6), (cx - 3, cy), 2)
-                self.screen.line(MUTED, (cx - 3, cy), (cx + 3, cy + 6), 2)
+        # the pilot: one row - its icon and name, a switch (the whole row is
+        # it), and when on a small box: counted in the best. Everything else
+        # is in the pilot's own window. Preferences beside it, narrower.
+        pw_ = round((self.W - 2*M - 12) * 0.62)
+        fw_ = self.W - 2*M - 12 - pw_
+        prow = pygame.Rect((self.W - M - pw_) if rtl else M, y, pw_, 46)
+        frow = pygame.Rect(M if rtl else (M + pw_ + 12), y, fw_, 46)
+        on = self.cfg.get("pilot_on", True)
+        self.screen.card(CARD_BG, prow, radius=14, shadow=True)
+        self.s_pilot = Button(prow, "", self.f_small)
+        cy = prow.centery
+        ic = pygame.Rect(0, cy - 13, 26, 26)
+        sw = pygame.Rect(0, cy - 13, 48, 26)
+        lab = self.f_small.render(self.shape(L("pilot_row")), True, TEXT_DARK)
+        lw = lab.get_width() / self.SS
+        if rtl:
+            ic.right = prow.right - 12; lx = ic.x - 8 - lw; sw.x = prow.x + 12
+        else:
+            ic.x = prow.x + 12; lx = ic.right + 8; sw.right = prow.right - 12
+        self._pilot_icon(ic, False)
+        self.screen.blit(lab, (lx, cy - 11))
+        self.screen.rect(ACCENT if on else (200, 188, 175), sw, border_radius=13)
+        knob = (sw.right - 13 if on else sw.x + 13) if not rtl else (sw.x + 13 if on else sw.right - 13)
+        self.screen.circle((255, 255, 255), (knob, cy), 10)
+        self.s_pilot_switch = sw
+        self.s_pilot_best = None
+        if on:                                    # counted in the best? a small box by the switch
+            bl = self.f_tiny.render(self.shape(L("pilot_in_best_short")), True, MUTED)
+            bw_ = bl.get_width() / self.SS
+            box = pygame.Rect(0, cy - 10, 20, 20)
+            if rtl:                               # the box first in reading order, its words after it
+                bx_ = sw.right + 14; box.x = bx_ + bw_ + 6
             else:
-                lx = prow.x + 16
-                if ic:
-                    ic.x = prow.x + 12; lx = ic.right + 8
-                self.screen.blit(lab, (lx, cy - 11))
-                cx = prow.right - 20
-                self.screen.line(MUTED, (cx - 3, cy - 6), (cx + 3, cy), 2)
-                self.screen.line(MUTED, (cx + 3, cy), (cx - 3, cy + 6), 2)
-            if ic:
-                self._pilot_icon(ic, False)
-                if not self.cfg.get("pilot_on", True):      # off: say so on the row itself
-                    off = self.f_tiny.render(self.shape(L("off")), True, MUTED)
-                    ow = off.get_width() / self.SS
-                    self.screen.blit(off, ((prow.x + 34) if rtl else (prow.right - 34 - ow), cy - 9))
+                bx_ = sw.x - 14 - bw_; box.right = bx_ - 6
+            self.screen.rect(ACCENT if self.cfg.get("pilot_in_best", False) else EMPTY_CELL, box, border_radius=5)
+            if self.cfg.get("pilot_in_best", False):
+                ck = self.f_tiny.render("✓", True, TEXT_LIGHT)
+                self.screen.blit(ck, ck.get_rect(center=box.center))
+            self.screen.blit(bl, (bx_, cy - 9))
+            self.s_pilot_best = pygame.Rect(min(box.x, bx_) - 4, prow.y + 4,
+                                            box.w + bw_ + 14, prow.h - 8)
+        # preferences: the row opens it, a chevron on the far side
+        self.screen.card(CARD_BG, frow, radius=14, shadow=True)
+        self.s_prefs = Button(frow, "", self.f_small)
+        lab = self.f_small.render(self.shape(L("preferences")), True, TEXT_DARK)
+        lw = lab.get_width() / self.SS
+        cy = frow.centery
+        if rtl:
+            self.screen.blit(lab, (frow.right - 16 - lw, cy - 11))
+            cx = frow.x + 20
+            self.screen.line(MUTED, (cx + 3, cy - 6), (cx - 3, cy), 2)
+            self.screen.line(MUTED, (cx - 3, cy), (cx + 3, cy + 6), 2)
+        else:
+            self.screen.blit(lab, (frow.x + 16, cy - 11))
+            cx = frow.right - 20
+            self.screen.line(MUTED, (cx - 3, cy - 6), (cx + 3, cy), 2)
+            self.screen.line(MUTED, (cx + 3, cy), (cx - 3, cy + 6), 2)
         y = prow.bottom + 14
 
         # --- Reset buttons (settings + best): quiet, outlined, in reading
@@ -5682,8 +5707,17 @@ class Game:
                                  "reset_score"); return
             if self.s_prefs.hit(e.pos):
                 self.enter_preferences(); return
+            if getattr(self, "s_pilot_best", None) is not None and self.s_pilot_best.collidepoint(e.pos):
+                self.cfg["pilot_in_best"] = not self.cfg.get("pilot_in_best", False)
+                save_config(self.cfg); return
             if hasattr(self, "s_pilot") and self.s_pilot.hit(e.pos):
-                self.enter_pilot_panel("settings"); return
+                on = not self.cfg.get("pilot_on", True)      # the whole row is its switch
+                self.cfg["pilot_on"] = on
+                save_config(self.cfg)
+                if not on:                                   # off: whatever flies lands
+                    self.pilot.stop(None)
+                    self._link_close()
+                return
             if hasattr(self,"a_recheck") and self.a_recheck.collidepoint(e.pos):
                 self._start_update_check(); return
             if getattr(self, "s_article", None) is not None and self.s_article.hit(e.pos):
