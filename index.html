@@ -186,6 +186,9 @@
   .pzsub.hint{color:var(--accent);font-weight:700;}
   .pzbtns{display:flex;gap:8px;margin-top:14px;}
   .pzbtns .btn{flex:1;padding:10px 6px;}
+  .pztabs{display:flex;gap:6px;flex:1;justify-content:center;margin:0 10px;}
+  .pztabs .btn{padding:7px 12px;min-width:0;text-transform:capitalize;}
+  .pztip{text-align:center;color:var(--muted);font-size:12.5px;margin-top:12px;}
   .stitle{font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 8px 7px;}
   .stitle:first-of-type{margin-top:0;}
   .scard{background:var(--card);border-radius:var(--r-md);padding:0 14px;box-shadow:var(--shadow);}
@@ -349,7 +352,13 @@ he: {
   web_full_title:"התוכנה המלאה למחשב", download:"להורדה",
   web_full_text:"באתר יש רק חלק מהמשחק. בתוכנה, בהתקנה או בגרסה הניידת, יש הרבה יותר - למשל טייס שמשחק לבד.",
   reset_settings_q:"לאפס את כל ההגדרות לברירת המחדל?", reset_score_q:"לאפס את השיא של לוח {n}?",
-  puzzles:"חידות", puzzle_n:"חידה {i} מתוך {n}", puzzle_goal:"הגיעו ל-{t} ב-{k} מהלכים", moves_left:"נשארו {k} מהלכים", move_left:"נשאר מהלך אחד", puzzle_rule:"בחידה לא נופלים אריחים חדשים", puzzle_rule_tiles:"נופלים אריחים - בכל ניסיון באותם מקומות", puzzle_solved:"פתרתם!", puzzle_failed:"לא הפעם", next:"הבאה", prev:"הקודמת", retry:"שוב", hint:"רמז", hint_move:"המהלך הבא: {d}", hint_restart:"התחילו מחדש - הדרך הזאת לא תצליח", level_easy:"קלה", level_mid:"בינונית", level_hard:"קשה", solved_mark:"פתורה",
+  puzzles:"חידות", puzzle_n:"חידה {i} מתוך {n}", puzzle_goal:"הגיעו ל-{t} ב-{k} מהלכים", moves_left:"נשארו {k} מהלכים", move_left:"נשאר מהלך אחד", puzzle_rule:"בחידה לא נופלים אריחים חדשים", puzzle_rule_tiles:"נופלים אריחים - בכל ניסיון באותם מקומות", puzzle_solved:"פתרתם!", puzzle_failed:"לא הפעם", next:"הבאה", prev:"הקודמת", retry:"שוב", hint:"רמז", hint_move:"המהלך הבא: {d}", hint_restart:"התחילו מחדש - הדרך הזאת לא תצליח", level_easy:"קל", level_mid:"בינוני", level_hard:"קשה", solved_mark:"פתורה",
+  puzzle_rule_sure:"אריחים אקראיים - ויש דרך שמצליחה מול כל אריח", pz_tip:"טיפ",
+  pzt_g1:"מתחילים מהסוף: איפה ייווצר אריח המטרה, ומאילו שני אריחים", pzt_g2:"האיחוד הכי גדול שאפשר עכשיו הוא לא תמיד הנכון",
+  pzt_g3:"לפעמים צריך קודם להזיז אריח למקום, ורק אחר כך לאחד", pzt_g4:"שני אריחים שווים יתאחדו רק אם יגיעו צמודים באותה שורה או עמודה",
+  pzt_g5:"מהלך שלא מקרב למטרה - מבזבז מהלך", pzt_g6:"שימו לב מאיזה צד מתחיל האיחוד: האריחים נצמדים לכיוון התנועה",
+  pzt_t1:"האריח החדש נופל אחרי כל מהלך - הסתכלו לאן הוא נפל", pzt_t2:"אריח חדש יכול לחסום שורה. כדאי לתכנן לאן הוא ייפול",
+  pzt_s1:"מהלך שמשאיר משבצת ריקה אחת קובע לאן ייפול האריח הבא", pzt_s2:"הדרך הבטוחה לא נותנת לאריח החדש מקום שבו יפריע",
   yes:"כן", no:"לא", done_reset:"אופס בהצלחה",
   preferences:"העדפות", prefs_hint:"הגדרות מתקדמות",
   prefs_title:"מקלט הרמאים והנוכלים", prefs_sub:"כאן מתאספים כל אלו שלא מספיק טובים בזכות עצמם",
@@ -441,6 +450,12 @@ en: {
   web_full_text:"The website has only part of the game. The app, installed or portable, has much more - like a pilot that plays by itself.",
   reset_settings_q:"Reset all settings to default?", reset_score_q:"Reset your {n} best?",
   puzzles:"Puzzles", puzzle_n:"Puzzle {i} of {n}", puzzle_goal:"Make {t} in {k} moves", moves_left:"{k} moves left", move_left:"1 move left", puzzle_rule:"No new tiles appear in a puzzle", puzzle_rule_tiles:"New tiles fall - in the same places every try", puzzle_solved:"Solved!", puzzle_failed:"Not this time", next:"Next", prev:"Previous", retry:"Retry", hint:"Hint", hint_move:"Next move: {d}", hint_restart:"Start over - this way will not work", level_easy:"easy", level_mid:"medium", level_hard:"hard", solved_mark:"solved",
+  puzzle_rule_sure:"Random new tiles - one way wins against any tile", pz_tip:"Tip",
+  pzt_g1:"Start from the end: where will the target tile form?", pzt_g2:"The biggest merge you can make now is not always the right one",
+  pzt_g3:"Sometimes a tile must move into place first, and merge later", pzt_g4:"Equal tiles merge only when they meet in one row or column",
+  pzt_g5:"A move that does not bring you closer is a wasted move", pzt_g6:"Tiles pack toward the move - the far end merges first",
+  pzt_t1:"A new tile falls after every move - look where it landed", pzt_t2:"A new tile can block a row. Plan where it will fall",
+  pzt_s1:"A move that leaves one empty cell decides where the next tile falls", pzt_s2:"The sure way leaves the new tile nowhere to get in the way",
   yes:"Yes", no:"No", done_reset:"Reset done",
   preferences:"Preferences", prefs_hint:"Advanced settings",
   prefs_title:"Refuge of Cheats & Crooks", prefs_sub:"Where everyone who isn't good enough on their own gathers",
@@ -519,6 +534,8 @@ en: {
 
 const ARROWS = ["←","→","↑","↓"];        // by brain direction
 const DIR_OF = {left:B.LEFT, right:B.RIGHT, up:B.UP, down:B.DOWN};
+// puzzle tips: general ones, and ones for a kind (= Game.PZ_TIPS in 2049.py)
+const PZ_TIPS = {"":["pzt_g1","pzt_g2","pzt_g3","pzt_g4","pzt_g5","pzt_g6"], tiles:["pzt_t1","pzt_t2"], sure:["pzt_s1","pzt_s2"]};
 
 // ---- tiles ----
 const TILE_COLORS = {2:"#eee4da",4:"#ede0c8",8:"#f2b179",16:"#f59563",32:"#f67c5f",64:"#f65e3b",
@@ -567,7 +584,7 @@ function defaultCfg(){
   return {config_version:4, grid_size:4, language:systemLang(), active_profile:0,
     highscores:{4:0,5:0,6:0},      // a best for each board size = 2049.py
     best_tiles:{4:0,5:0,6:0},      // the biggest tile made on each size (same rule) = 2049.py
-    puzzles_solved:[], puzzle_at:0,
+    puzzles_solved:[], puzzle_at:0, puzzle_tip:0,
     sound:true,
     infinite:true, show_tips:true, resume_game:true, persist_cheats:false, count_cheats_in_best:false, difficulty:"normal",
     web_note_closed:false,         // the "lighter web version" strip, until closed
@@ -639,6 +656,7 @@ function sanitize(c){
   const pids = new Set(PUZZLES.map(p => p.id));
   c.puzzles_solved = Array.isArray(c.puzzles_solved) ? [...new Set(c.puzzles_solved.filter(i => pids.has(i)))].sort((a,b)=>a-b) : [];
   ok("puzzle_at", v => Number.isInteger(v) && v >= 0 && v < PUZZLES.length);
+  ok("puzzle_tip", v => Number.isInteger(v) && v >= 0 && v < 1e6);
   return c;
 }
 function loadCfg(){
@@ -1174,6 +1192,42 @@ class Game{
     const i=empty[h%empty.length];
     return [[Math.floor(i/n),i%n], ((h>>>24)%10===0)?4:2];
   }
+  // a 'sure' puzzle: the moves that make the target within k moves whatever tile falls after each
+  // (a 2 or a 4, on any empty cell) (= Game._pz_sure_moves in 2049.py and sure_moves() in make_puzzles.py)
+  pzSure(grid, target, k){
+    const n=grid.length, t=31-Math.clz32(target);
+    const sure=(b,k)=>{
+      const out=[];
+      for(const d of B.DIRS){
+        const nb=B.move(b,n,d)[0];
+        if(nb===b) continue;
+        if(Math.max(...nb)>=t){ out.push(d); continue; }
+        if(k<=1) continue;
+        const empty=[]; nb.forEach((v,i)=>{ if(!v) empty.push(i); });
+        if(empty.length && empty.every(i=>[1,2].every(r=>{ const c=nb.slice(); c[i]=r; return sure(c,k-1).length>0; })))
+          out.push(d);
+      }
+      return out;
+    };
+    const b=[]; for(const row of grid) for(const v of row) b.push(v?31-Math.clz32(v):0);
+    return sure(b,k).map(d=>B.DIR_NAMES[d]);
+  }
+  pzLevel(p){ return p.level || (p.moves<=3?"easy":p.moves===4?"mid":"hard"); }
+  pzKind(p){ return p.sure?"sure":p.spawn?"tiles":""; }
+  pzInLevel(lv){ const out=[]; PUZZLES.forEach((p,i)=>{ if(this.pzLevel(p)===lv) out.push(i); }); return out; }
+  pzStep(delta){            // next / previous within the level shown
+    const ids=this.pzInLevel(this.pzLevel(PUZZLES[this.puzzle.i])), j=Math.max(0,ids.indexOf(this.puzzle.i));
+    this.loadPuzzle(ids[((j+delta)%ids.length+ids.length)%ids.length]);
+  }
+  pzGotoLevel(lv){          // a level's tab: its first puzzle not yet solved (or its first)
+    const ids=this.pzInLevel(lv); if(!ids.length) return;
+    this.loadPuzzle(ids.find(i=>!this.cfg.puzzles_solved.includes(PUZZLES[i].id)) ?? ids[0]);
+  }
+  pzTip(p){
+    const k=this.cfg.puzzle_tip||0, own=PZ_TIPS[this.pzKind(p)]||[];
+    if(own.length && k%2===0) return this.L(own[(k/2|0)%own.length]);
+    return this.L(PZ_TIPS[""][k%PZ_TIPS[""].length]);
+  }
   enterPuzzles(){
     this.finishNow();
     this.stash={board:this.board, history:this.history, won:this.won, keepGoing:this.keepGoing,
@@ -1190,6 +1244,7 @@ class Game{
   loadPuzzle(i){
     this.finishNow();
     i=((i%PUZZLES.length)+PUZZLES.length)%PUZZLES.length;
+    if(!this.puzzle || this.puzzle.i!==i) this.cfg.puzzle_tip=(this.cfg.puzzle_tip||0)+1;   // a new puzzle: the next tip
     const p=PUZZLES[i], n=p.n, b=new Board(n);
     for(let r=0;r<n;r++) b.grid[r]=p.board.slice(r*n,(r+1)*n);
     this.board=b; this.history=[]; this.won=false; this.keepGoing=true; this.armedClean=null;
@@ -1206,7 +1261,7 @@ class Game{
     const res=this.board.move(dir);
     pz.left--; pz.path.push(dir); pz.hint=null;
     const p=PUZZLES[pz.i];
-    const drop=(p.spawn && this.board.maxTile()<p.target)?this.puzzleDrop(this.board.grid,p.spawn):null;
+    const drop=this.board.maxTile()>=p.target?null:p.sure?"random":p.spawn?this.puzzleDrop(this.board.grid,p.spawn):null;
     this.pendingMove={puzzle:true, merges:res.merges, gain:res.gain, drop};
     this.animating=true;
     this.animateSlide(res.anims);
@@ -1216,7 +1271,7 @@ class Game{
     if(pm.merges.length){ let hv=0; for(const m of pm.merges) hv=Math.max(hv,m[2]); this.playMerge(hv); }
     else this.playSpawn();
     const pz=this.puzzle, p=PUZZLES[pz.i];
-    const s=pm.drop?this.board.spawn(pm.drop[1],false,false,pm.drop[0],false):null;
+    const s=pm.drop==="random"?this.board.spawn():pm.drop?this.board.spawn(pm.drop[1],false,false,pm.drop[0],false):null;
     this.fresh=s?[s]:null; this.merged=pm.merges;
     if(this.board.maxTile()>=p.target){
       pz.done="won";
@@ -1226,14 +1281,20 @@ class Game{
     if(this.state==="puzzle") this.renderPuzzle();
   }
   puzzleHint(){
-    const pz=this.puzzle, sol=PUZZLES[pz.i].solution, k=pz.path.length;
+    const pz=this.puzzle, p=PUZZLES[pz.i], sol=p.solution, k=pz.path.length;
+    if(p.sure){             // the tiles are random: the sure move from here, worked out now
+      const ds=pz.left>0?this.pzSure(this.board.grid,p.target,pz.left):[];
+      pz.hint=ds.length?this.L("hint_move").replace("{d}",ARROWS[DIR_OF[ds[0]]]):this.L("hint_restart");
+      return;
+    }
     const onPath=pz.path.every((d,j)=>d===sol[j]);
     pz.hint=onPath&&k<sol.length ? this.L("hint_move").replace("{d}",ARROWS[DIR_OF[sol[k]]]) : this.L("hint_restart");
   }
   puzzleAct(a){
     const pz=this.puzzle;
-    if(a==="next") this.loadPuzzle(pz.i+1);
-    else if(a==="prev") this.loadPuzzle(pz.i-1);
+    if(a.startsWith("lvl:")) this.pzGotoLevel(a.slice(4));
+    else if(a==="next") this.pzStep(1);
+    else if(a==="prev") this.pzStep(-1);
     else if(a==="retry") this.loadPuzzle(pz.i);
     else if(a==="hint"){ if(pz.done==="lost") this.loadPuzzle(pz.i); this.puzzleHint(); this.renderPuzzle(); }
   }
@@ -1249,19 +1310,21 @@ class Game{
   }
   renderPuzzle(){
     const L=k=>this.L(k), pz=this.puzzle, p=PUZZLES[pz.i], n=p.n;
-    const level=p.moves<=3?L("level_easy"):p.moves===4?L("level_mid"):L("level_hard");
-    let info=L("puzzle_n").replace("{i}",pz.i+1).replace("{n}",PUZZLES.length)+" · "+level;
+    const lv=this.pzLevel(p), ids=this.pzInLevel(lv);
+    let info=L("puzzle_n").replace("{i}",ids.indexOf(pz.i)+1).replace("{n}",ids.length);
     if(this.cfg.puzzles_solved.includes(p.id)) info+=" · "+L("solved_mark")+" ✓";
     const left=pz.left===1?L("move_left"):L("moves_left").replace("{k}",pz.left);
-    const sub=pz.hint?`<div class="pzsub hint">${esc(pz.hint)}</div>`:`<div class="pzsub">${esc(left)} · ${esc(L(p.spawn?"puzzle_rule_tiles":"puzzle_rule"))}</div>`;
-    let h=`<div class="screen game puzzle"><div class="schead"><h1>${L("puzzles")}</h1><button class="btn" id="pzBack">${L("back")}</button></div>
+    const sub=pz.hint?`<div class="pzsub hint">${esc(pz.hint)}</div>`:`<div class="pzsub">${esc(left)} · ${esc(L({sure:"puzzle_rule_sure",tiles:"puzzle_rule_tiles"}[this.pzKind(p)]||"puzzle_rule"))}</div>`;
+    let h=`<div class="screen game puzzle"><div class="schead"><h1>${L("puzzles")}</h1><div class="pztabs">${["easy","mid","hard"].map(k=>
+      `<button class="btn${k===lv?" accent":""}" data-pz="lvl:${k}">${L("level_"+k)}</button>`).join("")}</div><button class="btn" id="pzBack">${L("back")}</button></div>
       <div class="pzinfo">${esc(info)}</div>
       <div class="pzgoal">${esc(L("puzzle_goal").replace("{t}",p.target).replace("{k}",p.moves))}</div>${sub}
       <div class="boardwrap"><div id="board"><div class="grid-bg" id="gridbg" style="grid-template-columns:repeat(${n},1fr)">${'<div class="cell"></div>'.repeat(n*n)}</div><div id="tiles"></div>`;
     if(pz.done==="won") h+=`<div class="overlay"><h2>${L("puzzle_solved")}</h2><div class="btns"><button class="btn accent" data-pz="next">${L("next")}</button><button class="btn" data-pz="retry">${L("retry")}</button></div></div>`;
     else if(pz.done==="lost") h+=`<div class="overlay"><h2>${L("puzzle_failed")}</h2><div class="btns"><button class="btn accent" data-pz="retry">${L("retry")}</button><button class="btn" data-pz="hint">${L("hint")}</button></div></div>`;
     h+=`</div></div><div class="pzbtns">${[["prev",L("prev")],["retry",L("retry")],["hint",L("hint")],["next",L("next")]].map(([a,t])=>
-      `<button class="btn${a==="next"&&pz.done==="won"?" accent":""}" data-pz="${a}">${t}</button>`).join("")}</div></div>`;
+      `<button class="btn${a==="next"&&pz.done==="won"?" accent":""}" data-pz="${a}">${t}</button>`).join("")}</div>
+      <div class="pztip">${esc(L("pz_tip")+": "+this.pzTip(p))}</div></div>`;
     this.app.innerHTML=h;
     document.getElementById("pzBack").onclick=()=>this.leavePuzzles();
     this.app.querySelectorAll("[data-pz]").forEach(b=>{ b.onclick=()=>this.puzzleAct(b.dataset.pz); });
