@@ -2140,6 +2140,64 @@ class TestGameFlow(unittest.TestCase):
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.state = "game"; gm.toast = None; gm.new_game(); self.settle()
 
+    def test_a_player_who_never_tried_the_pilot_is_invited(self):
+        """After a while at play, a player whose pilot was never on gets a
+        window at a quiet moment (a new board) that nothing gets past; "not
+        now" and it comes once more an hour of play later, then never; "to
+        settings" opens them with the pilot's row lit up; a player who has
+        turned it on never sees it."""
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_on", "pilot_warned", "pilot_invites",
+                                            "play_secs", "sound")}
+        press = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
+        draw = lambda: (setattr(gm, "_force_draw", True), gm.frame(1 / 60))
+        try:
+            self.assertEqual((g.default_config()["play_secs"], g.default_config()["pilot_invites"]), (0, 0))
+            gm.cfg.update(pilot_on=False, pilot_warned=False, pilot_invites=0, play_secs=0, sound=False)
+            gm._play_t = None                                  # from move to move, 20 s at most
+            gm._count_play(); gm._play_t -= 600; gm._count_play()
+            self.assertAlmostEqual(gm.cfg["play_secs"], 20.0, delta=0.5)
+            gm.new_game(); self.settle()
+            self.assertIsNone(gm._confirm)                     # too early
+            gm.cfg["play_secs"] = gm.INVITE_AFTER[0]
+            gm.new_game(); self.settle(); draw()
+            self.assertEqual(gm._confirm[1], "pilot_invite")
+            self.assertEqual(gm.cfg["pilot_invites"], 1)
+            grid = [r[:] for r in gm.board.grid]
+            self.key(pygame.K_LEFT); self.key(pygame.K_DOWN)   # no move under it
+            press(gm.refresh_box.center)                       # nor a new game
+            self.assertEqual(gm.board.grid, grid)
+            self.assertEqual(gm._confirm[1], "pilot_invite")
+            press(gm.cfm_no.rect.center)                       # not now
+            self.assertIsNone(gm._confirm)
+            self.assertEqual(gm.state, "game")
+            gm.new_game(); self.settle()
+            self.assertIsNone(gm._confirm)                     # not again so soon
+            gm.cfg["play_secs"] = gm.INVITE_AFTER[1]
+            gm.new_game(); self.settle(); draw()
+            self.assertEqual(gm._confirm[1], "pilot_invite")
+            press(gm.cfm_yes.rect.center)                      # to the settings, its row lit
+            self.assertIsNone(gm._confirm)
+            self.assertEqual(gm.state, "settings")
+            self.assertGreater(gm._glow_pilot_until, time.monotonic())
+            self.assertTrue(gm._moving())                      # the ring pulses
+            draw()
+            gm.state = "game"; gm._glow_pilot_until = 0.0
+            gm.cfg["play_secs"] = 10 ** 6
+            gm.new_game(); self.settle()
+            self.assertIsNone(gm._confirm)                     # twice at most
+            gm.cfg.update(pilot_invites=0, pilot_warned=True)  # turned on once: never
+            gm.new_game(); self.settle()
+            self.assertIsNone(gm._confirm)
+            gm.cfg.update(pilot_warned=False, pilot_on=True)
+            gm.new_game(); self.settle()
+            self.assertIsNone(gm._confirm)
+        finally:
+            gm._confirm = None; gm._glow_pilot_until = 0.0
+            gm.cfg.update(saved)
+            gm._cfg_dirty = True; gm._flush_saves(force=True)
+            gm.state = "game"; gm.new_game(); self.settle()
+
     def test_the_pilot_window_flies_the_game_over_its_link(self):
         """The plane opens the pilot's own window (here a stand-in that
         records what the game tells it): the game hands it each settled

@@ -240,6 +240,9 @@ STRINGS = {
         "pilot_warn_q":"להדליק את הטייס?",
         "pilot_warn_body":"שחקנים רבים שהיו מכורים למשחק איבדו בו כל טעם אחרי שראו את הטייס בפעולה. את מה שרואים כאן, קשה לשכוח.",
         "pilot_warn_yes":"כן, להדליק", "pilot_warn_no":"לא עכשיו",
+        "pilot_invite_q":"הכרת את הטייס?",
+        "pilot_invite_body":"במשחק יש טייס שיודע לשחק בעצמו, ומגיע לאריחים שרוב השחקנים לא רואים אף פעם. אפשר לצפות בו, לתת לו להחליף אותך לכמה דקות, או לבקש ממנו רק את המהלך הבא. כדי לשחק איתו, מדליקים את המתג \"טייס\" בהגדרות.",
+        "pilot_invite_yes":"להגדרות", "pilot_invite_no":"לא עכשיו",
         "pp_sub":"משחק בשבילך, או רק עוזר כשצריך", "pp_start":"התחל לשחק",
         "pp_on":"טייס במשחק", "pp_on_d":"כפתור מטוס במסך, וחלון טייס משלו",
         "pp_on_note":"לחיצה על המטוס פותחת את חלון הטייס ליד המשחק",
@@ -508,6 +511,9 @@ STRINGS = {
         "pilot_warn_q":"Turn on the pilot?",
         "pilot_warn_body":"Many players who were hooked on the game lost all taste for it after watching the pilot in action. What you see here is hard to unsee.",
         "pilot_warn_yes":"Yes, turn it on", "pilot_warn_no":"Not now",
+        "pilot_invite_q":"Have you met the pilot?",
+        "pilot_invite_body":"The game has a pilot that plays by itself and reaches tiles most players never see. Watch it, let it take over for a few minutes, or ask it for just the next move. To play with it, turn on the \"Pilot\" switch in the settings.",
+        "pilot_invite_yes":"To settings", "pilot_invite_no":"Not now",
         "pp_sub":"Plays for you, or just helps when needed", "pp_start":"Start playing",
         "pp_on":"The pilot", "pp_on_d":"A plane button, and a window of its own",
         "pp_on_note":"A click on the plane opens the pilot's window",
@@ -923,6 +929,9 @@ def default_config():
         # want none of it - it takes the fun away). Off until the player turns
         # it on; the first time, a word of warning (pilot_warned once read)
         "pilot_on": False, "pilot_warned": False,
+        # ...and so that no one misses it: time at play (seconds of moves),
+        # and how many times a window has offered it (Game.INVITE_AFTER)
+        "play_secs": 0, "pilot_invites": 0,
         "puzzles_solved": [], "puzzle_at": 0, "puzzle_tip": 0,
         "profiles":[
             {"map":{}},
@@ -1025,6 +1034,8 @@ def _sanitize_config(cfg):
     pick("puzzle_at", lambda v: isinstance(v, int) and not isinstance(v, bool)
          and 0 <= v < len(PUZZLES))
     pick("puzzle_tip", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 6)
+    pick("play_secs", lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 10 ** 9)
+    pick("pilot_invites", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 100)
     for k in ("sound", "infinite", "show_tips", "resume_game", "persist_cheats",
               "count_cheats_in_best", "pilot_on", "pilot_warned", "pilot_in_best"):
         pick(k, lambda v: isinstance(v, bool))
@@ -2054,6 +2065,7 @@ class Game:
         # "always continue the saved game" (on unless the player turned it off)
         if not (self.cfg.get("resume_game", True) and self._restore_game()):
             self.new_game()
+        self._maybe_invite()               # the game just opened: a quiet moment
         _trace("game ready")
 
     def _find_font_files(self):
@@ -2266,6 +2278,36 @@ class Game:
         if s2: self.pop_tiles[(s2[0],s2[1])] = 1.0
         self._board_changed("new")
         self._save_game(force=True)
+        self._maybe_invite()               # a fresh board: a quiet moment
+
+    # The pilot, for a player who never turned it on: once this much play
+    # (seconds, see _count_play) is behind the player, a window tells what it is and
+    # where its switch is - at a quiet moment only (the game just opened, a
+    # new board). "Not now": once more an hour of play later, then never.
+    INVITE_AFTER = (15 * 60, 75 * 60)
+    _play_t = None                 # when the player last moved (monotonic)
+    _glow_pilot_until = 0.0        # the settings' pilot row lit up until then
+
+    def _count_play(self):
+        """Time at play: from move to move, a long pause (thinking, or away
+        from the computer) counts 20 seconds at most."""
+        now = time.monotonic()
+        last, self._play_t = self._play_t, now
+        if last is not None:
+            self.cfg["play_secs"] = self.cfg.get("play_secs", 0) + min(now - last, 20.0)
+
+    def _maybe_invite(self):
+        c = self.cfg
+        n = c.get("pilot_invites", 0)
+        if (c.get("pilot_on", False) or c.get("pilot_warned", False)
+                or n >= len(self.INVITE_AFTER) or c.get("play_secs", 0) < self.INVITE_AFTER[n]
+                or self.state != "game" or self._confirm is not None
+                or self.pilot.running or self._link_flying):
+            return
+        c["pilot_invites"] = n + 1                # counted once shown, whatever the answer
+        save_config(c)
+        self.cfm_yes = self.cfm_no = None         # the buttons are laid out when it is drawn
+        self._confirm = (self.L("pilot_invite_q"), "pilot_invite", self.L("pilot_invite_body"))
 
     def _restore_game(self):
         """Pick up the game that was on screen when the app last closed."""
@@ -2428,6 +2470,8 @@ class Game:
         if not changed: return
         if by_pilot:
             self.pilot_used_this_game = True
+        else:
+            self._count_play()
         prev = self.board.clone()
         cheated = False
         ghost = None
@@ -2952,6 +2996,9 @@ class Game:
             self.flash = (frames, col) if frames > 0 else None
         elif self._armed_clean is not None:
             self.screen.circle((143, 122, 102), (self.W-6, 6), 2)
+
+        if self._confirm:                       # the pilot's invitation, over it all
+            self._draw_confirm()
 
     def _overlay_kind(self):
         if self.animating:
@@ -3904,6 +3951,10 @@ class Game:
         prow = pygame.Rect((self.W - M - pw_) if rtl else M, y, pw_, 46)
         frow = pygame.Rect(M if rtl else (M + pw_ + 12), y, fw_, 46)
         on = self.cfg.get("pilot_on", False)
+        glow = self._glow_pilot_until - time.monotonic()
+        if glow > 0 and not on:                   # came here from the invitation: this is it
+            k = 0.5 - 0.5 * math.cos(glow * 2 * math.pi / 1.3)
+            self.screen.rect(ACCENT, prow.inflate(8 + 6 * k, 8 + 6 * k), 3, border_radius=18)
         self.screen.card(CARD_BG, prow, radius=14, shadow=True)
         self.s_pilot = Button(prow, "", self.f_small)
         cy = prow.centery
@@ -4444,6 +4495,8 @@ class Game:
         elif self.state=="pilot_task": self._task_ev(e)
         elif self.state=="pilot": self._pilot_panel_ev(e)
     def _game_ev(self, e):
+        if self._confirm:                     # the pilot's invitation
+            self._confirm_ev(e); return
         if self._link_flying:
             # the pilot's window flies: a click on the board, a move key or
             # Esc takes the wheel (and is not a move); a click on the plane
@@ -5672,6 +5725,9 @@ class Game:
         elif which == "pilot_on":                  # read the warning once, then on
             self.cfg["pilot_on"] = self.cfg["pilot_warned"] = True
             save_config(self.cfg)
+        elif which == "pilot_invite":              # to the settings, its row lit up
+            self.state = "settings"
+            self._glow_pilot_until = time.monotonic() + 4.0
 
     def _pilot_switch(self):
         """The settings' pilot switch. Off by default; the first time it is
@@ -5696,18 +5752,24 @@ class Game:
         dw = 400 if body is None else 440
         lines = self._wrap(body, self.f_tiny, dw - 70) if body else []
         lh = 23
-        dh = 180 if body is None else 172 + lh * len(lines)
+        top = 54 if which == "pilot_invite" else 0     # the pilot's own icon above it
+        dh = (180 if body is None else 172 + lh * len(lines)) + top
         dx, dy = (self.W-dw)//2, (self.H-dh)//2
-        self.screen.rect(BG, (dx, dy, dw, dh), border_radius=16)
-        self.screen.rect(ACCENT, (dx, dy, dw, 6), border_radius=6)
+        # an orange edge along the top that follows the card's round corners
+        # (a strip drawn over it stuck out past them)
+        self.screen.rect(ACCENT, (dx, dy, dw, dh), border_radius=16)
+        self.screen.rect(BG, (dx, dy + 6, dw, dh - 6), border_radius=16)
         cx = self.W//2
+        if top:
+            self._pilot_icon(pygame.Rect(cx - 22, dy + 26, 44, 44), False)
         qt = self.f_small.render(self.shape(q), True, TEXT_DARK)
-        self.screen.blit(qt, (cx-qt.get_width()/2/self.SS, dy+(50 if body is None else 34)))
+        self.screen.blit(qt, (cx-qt.get_width()/2/self.SS, dy+(50 if body is None else 34)+top))
         for i, ln in enumerate(lines):            # the warning, softer, under the question
             t = self.f_tiny.render(self.shape(ln), True, (138, 124, 110))
-            self.screen.blit(t, (cx - t.get_width()/2/self.SS, dy + 74 + i*lh))
-        yes, no = ((L("pilot_warn_yes"), L("pilot_warn_no")) if which == "pilot_on"
-                   else (L("yes"), L("no")))
+            self.screen.blit(t, (cx - t.get_width()/2/self.SS, dy + 74 + top + i*lh))
+        yes, no = {"pilot_on": (L("pilot_warn_yes"), L("pilot_warn_no")),
+                   "pilot_invite": (L("pilot_invite_yes"), L("pilot_invite_no"))
+                   }.get(which, (L("yes"), L("no")))
         yesw = self.f_small.size(yes)[0]/self.SS + 50
         now = self.f_small.size(no)[0]/self.SS + 50
         gap = 16; total = yesw+now+gap; bx = cx-total/2; by = dy+dh-58
@@ -5719,17 +5781,19 @@ class Game:
                              base=BTN_BG, text_col=TEXT_LIGHT)
         self.cfm_yes.draw(self.screen); self.cfm_no.draw(self.screen)
 
+    def _confirm_ev(self, e):
+        """A question on the screen takes all input: Esc is "no"."""
+        if e.type==pygame.KEYDOWN and e.key==pygame.K_ESCAPE:
+            self._confirm = None
+        elif e.type==pygame.MOUSEBUTTONDOWN and e.button==1:
+            if getattr(self, "cfm_yes", None) and self.cfm_yes.hit(e.pos):
+                self._do_confirmed_action()
+            elif getattr(self, "cfm_no", None) and self.cfm_no.hit(e.pos):
+                self._confirm = None
+
     def _settings_ev(self, e):
-        # Confirmation dialog takes over input while shown
         if self._confirm:
-            if e.type==pygame.KEYDOWN and e.key==pygame.K_ESCAPE:
-                self._confirm = None; return              # Esc = "no"
-            if e.type==pygame.MOUSEBUTTONDOWN and e.button==1:
-                if hasattr(self,"cfm_yes") and self.cfm_yes.hit(e.pos):
-                    self._do_confirmed_action(); return
-                if hasattr(self,"cfm_no") and self.cfm_no.hit(e.pos):
-                    self._confirm = None; return
-            return
+            self._confirm_ev(e); return
         if e.type==pygame.KEYDOWN and e.key==pygame.K_ESCAPE:
             self.state="game"; return                    # Esc = back
         if e.type==pygame.MOUSEBUTTONDOWN and e.button==1:
@@ -6155,7 +6219,8 @@ class Game:
         """Is anything on screen moving or counting down (60 frames a second)?"""
         return bool(self.animating or self.pop_tiles or self.toast
                     or self.flash or self._score_pops
-                    or self.capturing_action is not None or self._fx_alive())
+                    or self.capturing_action is not None or self._fx_alive()
+                    or time.monotonic() < self._glow_pilot_until)
 
     def _busy(self):
         """Should the loop run at frame rate (the pilot flying counts too)?"""
