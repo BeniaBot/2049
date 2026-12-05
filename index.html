@@ -349,7 +349,7 @@ he: {
   web_full_title:"התוכנה המלאה למחשב", download:"להורדה",
   web_full_text:"באתר יש רק חלק מהמשחק. בתוכנה, בהתקנה או בגרסה הניידת, יש הרבה יותר - למשל טייס שמשחק לבד.",
   reset_settings_q:"לאפס את כל ההגדרות לברירת המחדל?", reset_score_q:"לאפס את השיא של לוח {n}?",
-  puzzles:"חידות", puzzle_n:"חידה {i} מתוך {n}", puzzle_goal:"הגיעו ל-{t} ב-{k} מהלכים", moves_left:"נשארו {k} מהלכים", move_left:"נשאר מהלך אחד", puzzle_rule:"בחידה לא נופלים אריחים חדשים", puzzle_solved:"פתרתם!", puzzle_failed:"לא הפעם", next:"הבאה", prev:"הקודמת", retry:"שוב", hint:"רמז", hint_move:"המהלך הבא: {d}", hint_restart:"התחילו מחדש - הדרך הזאת לא תצליח", level_easy:"קלה", level_mid:"בינונית", level_hard:"קשה", solved_mark:"פתורה",
+  puzzles:"חידות", puzzle_n:"חידה {i} מתוך {n}", puzzle_goal:"הגיעו ל-{t} ב-{k} מהלכים", moves_left:"נשארו {k} מהלכים", move_left:"נשאר מהלך אחד", puzzle_rule:"בחידה לא נופלים אריחים חדשים", puzzle_rule_tiles:"נופלים אריחים - בכל ניסיון באותם מקומות", puzzle_solved:"פתרתם!", puzzle_failed:"לא הפעם", next:"הבאה", prev:"הקודמת", retry:"שוב", hint:"רמז", hint_move:"המהלך הבא: {d}", hint_restart:"התחילו מחדש - הדרך הזאת לא תצליח", level_easy:"קלה", level_mid:"בינונית", level_hard:"קשה", solved_mark:"פתורה",
   yes:"כן", no:"לא", done_reset:"אופס בהצלחה",
   preferences:"העדפות", prefs_hint:"הגדרות מתקדמות",
   prefs_title:"מקלט הרמאים והנוכלים", prefs_sub:"כאן מתאספים כל אלו שלא מספיק טובים בזכות עצמם",
@@ -440,7 +440,7 @@ en: {
   web_full_title:"The full desktop app", download:"Download",
   web_full_text:"The website has only part of the game. The app, installed or portable, has much more - like a pilot that plays by itself.",
   reset_settings_q:"Reset all settings to default?", reset_score_q:"Reset your {n} best?",
-  puzzles:"Puzzles", puzzle_n:"Puzzle {i} of {n}", puzzle_goal:"Make {t} in {k} moves", moves_left:"{k} moves left", move_left:"1 move left", puzzle_rule:"No new tiles appear in a puzzle", puzzle_solved:"Solved!", puzzle_failed:"Not this time", next:"Next", prev:"Previous", retry:"Retry", hint:"Hint", hint_move:"Next move: {d}", hint_restart:"Start over - this way will not work", level_easy:"easy", level_mid:"medium", level_hard:"hard", solved_mark:"solved",
+  puzzles:"Puzzles", puzzle_n:"Puzzle {i} of {n}", puzzle_goal:"Make {t} in {k} moves", moves_left:"{k} moves left", move_left:"1 move left", puzzle_rule:"No new tiles appear in a puzzle", puzzle_rule_tiles:"New tiles fall - in the same places every try", puzzle_solved:"Solved!", puzzle_failed:"Not this time", next:"Next", prev:"Previous", retry:"Retry", hint:"Hint", hint_move:"Next move: {d}", hint_restart:"Start over - this way will not work", level_easy:"easy", level_mid:"medium", level_hard:"hard", solved_mark:"solved",
   yes:"Yes", no:"No", done_reset:"Reset done",
   preferences:"Preferences", prefs_hint:"Advanced settings",
   prefs_title:"Refuge of Cheats & Crooks", prefs_sub:"Where everyone who isn't good enough on their own gathers",
@@ -1161,7 +1161,19 @@ class Game{
   }
   playing(){ return this.state==="game"||this.state==="puzzle"; }
 
-  // ---------- puzzles: a fixed board, no new tiles, one solution (= 2049.py) ----------
+  // ---------- puzzles: a fixed board, one solution (= 2049.py); quiet, or new tiles "like the real game" ----------
+  // the new tile of a puzzle with tiles: decided by the board alone, so the same moves bring the same tiles
+  // on a retry (= Game._puzzle_drop in 2049.py and drop() in tools/make_puzzles.py) -> [[r,c],value] or null
+  puzzleDrop(grid, seed){
+    const n=grid.length, ranks=[];
+    for(const row of grid) for(const v of row) ranks.push(v?31-Math.clz32(v):0);
+    let h=(2166136261^seed)>>>0;
+    for(const v of ranks) h=Math.imul((h^v)>>>0,16777619)>>>0;
+    const empty=[]; ranks.forEach((v,i)=>{ if(!v) empty.push(i); });
+    if(!empty.length) return null;
+    const i=empty[h%empty.length];
+    return [[Math.floor(i/n),i%n], ((h>>>24)%10===0)?4:2];
+  }
   enterPuzzles(){
     this.finishNow();
     this.stash={board:this.board, history:this.history, won:this.won, keepGoing:this.keepGoing,
@@ -1193,7 +1205,9 @@ class Game{
     if(!pr.changed) return;
     const res=this.board.move(dir);
     pz.left--; pz.path.push(dir); pz.hint=null;
-    this.pendingMove={puzzle:true, merges:res.merges, gain:res.gain};
+    const p=PUZZLES[pz.i];
+    const drop=(p.spawn && this.board.maxTile()<p.target)?this.puzzleDrop(this.board.grid,p.spawn):null;
+    this.pendingMove={puzzle:true, merges:res.merges, gain:res.gain, drop};
     this.animating=true;
     this.animateSlide(res.anims);
     this._finTimer=setTimeout(()=>{ this._finTimer=null; this.finalizeMove(); },120);
@@ -1202,7 +1216,8 @@ class Game{
     if(pm.merges.length){ let hv=0; for(const m of pm.merges) hv=Math.max(hv,m[2]); this.playMerge(hv); }
     else this.playSpawn();
     const pz=this.puzzle, p=PUZZLES[pz.i];
-    this.fresh=null; this.merged=pm.merges;
+    const s=pm.drop?this.board.spawn(pm.drop[1],false,false,pm.drop[0],false):null;
+    this.fresh=s?[s]:null; this.merged=pm.merges;
     if(this.board.maxTile()>=p.target){
       pz.done="won";
       if(!this.cfg.puzzles_solved.includes(p.id)){ this.cfg.puzzles_solved.push(p.id); this.cfg.puzzles_solved.sort((a,b)=>a-b); }
@@ -1238,7 +1253,7 @@ class Game{
     let info=L("puzzle_n").replace("{i}",pz.i+1).replace("{n}",PUZZLES.length)+" · "+level;
     if(this.cfg.puzzles_solved.includes(p.id)) info+=" · "+L("solved_mark")+" ✓";
     const left=pz.left===1?L("move_left"):L("moves_left").replace("{k}",pz.left);
-    const sub=pz.hint?`<div class="pzsub hint">${esc(pz.hint)}</div>`:`<div class="pzsub">${esc(left)} · ${esc(L("puzzle_rule"))}</div>`;
+    const sub=pz.hint?`<div class="pzsub hint">${esc(pz.hint)}</div>`:`<div class="pzsub">${esc(left)} · ${esc(L(p.spawn?"puzzle_rule_tiles":"puzzle_rule"))}</div>`;
     let h=`<div class="screen game puzzle"><div class="schead"><h1>${L("puzzles")}</h1><button class="btn" id="pzBack">${L("back")}</button></div>
       <div class="pzinfo">${esc(info)}</div>
       <div class="pzgoal">${esc(L("puzzle_goal").replace("{t}",p.target).replace("{k}",p.moves))}</div>${sub}

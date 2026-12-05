@@ -1452,7 +1452,8 @@ class TestGameFlow(unittest.TestCase):
                             break
                 if gm.puzzle["done"]:
                     break
-            self.assertLessEqual(sum(1 for r in gm.board.grid for v in r if v), tiles)  # never a new tile
+            if not q.get("spawn"):                                       # a quiet puzzle: never a new tile
+                self.assertLessEqual(sum(1 for r in gm.board.grid for v in r if v), tiles)
             if gm.puzzle["done"] != "won":
                 gm._puzzle_hint()
                 self.assertEqual(gm.puzzle["hint"], gm.L("hint_restart"))
@@ -1460,6 +1461,74 @@ class TestGameFlow(unittest.TestCase):
             self.key(pygame.K_ESCAPE)                                # back to the real game
             self.assertEqual(gm.state, "game")
             self.assertEqual(gm.board.grid, game_grid)
+        finally:
+            if gm.state == "puzzle":
+                gm.leave_puzzles()
+            gm.cfg["puzzles_solved"], gm.cfg["puzzle_at"] = saved_cfg
+
+    def test_every_puzzle_solves_in_the_game(self):
+        """Each puzzle's one solution makes its goal in the game itself; in a
+        puzzle 'like the real game' the new tiles fall where the generator
+        put them (its drop()), the same on a retry, and the site's
+        puzzleDrop gives the very same tile."""
+        import json, re, shutil, subprocess
+        sys.path.insert(0, os.path.join(_HERE, "tools"))
+        import make_puzzles as M
+        gm = self.game
+        saved_cfg = (list(gm.cfg["puzzles_solved"]), gm.cfg["puzzle_at"])
+        try:
+            gm.enter_puzzles()
+            self.assertTrue(any(p["spawn"] for p in g.PUZZLES) and not all(p["spawn"] for p in g.PUZZLES))
+            self.assertEqual(len({p["id"] for p in g.PUZZLES}), len(g.PUZZLES))
+            for i, p in enumerate(g.PUZZLES):
+                runs = []
+                for _ in range(2 if p["spawn"] else 1):             # the second time: the same tiles
+                    gm._load_puzzle(i)
+                    seen = []
+                    for d in p["solution"]:
+                        gm.handle_move(d); gm._finish_now()
+                        seen.append([r[:] for r in gm.board.grid])
+                    self.assertEqual(gm.puzzle["done"], "won", "puzzle %d" % (i + 1))
+                    runs.append(seen)
+                if p["spawn"]:
+                    self.assertEqual(runs[0], runs[1])
+                    # the first move as the generator plays it, its new tile included
+                    r0 = tuple(v.bit_length() - 1 if v else 0 for v in p["board"])
+                    d0 = M.B.DIR_NAMES.index(p["solution"][0])
+                    nb = M.step(r0, 4, d0, p["target"].bit_length() - 1, p["spawn"])
+                    self.assertEqual([1 << v if v else 0 for v in nb],
+                                     [v for row in runs[0][0] for v in row])
+            # the game's tile = the generator's tile, on all kinds of boards
+            rng = random.Random(7)
+            cases = []
+            for _ in range(400):
+                ranks = tuple(rng.choice([0, 0, 0, 1, 2, 3, 5, 9, 11]) for _ in range(16))
+                seed = rng.randrange(1, 1 << 31)
+                grid = [[(1 << v if v else 0) for v in ranks[r * 4:r * 4 + 4]] for r in range(4)]
+                cases.append([grid, seed])
+                d = gm._puzzle_drop(grid, seed)
+                nb = M.drop(ranks, seed)
+                if d is None:
+                    self.assertEqual(nb, ranks); continue
+                (r, c), v = d
+                want = list(ranks); want[r * 4 + c] = v.bit_length() - 1
+                self.assertEqual(tuple(want), nb)
+            # ... and = the site's
+            node = shutil.which("node")
+            if node:
+                with open(os.path.join(_HERE, "index.html"), encoding="utf-8") as f:
+                    src = f.read()
+                m = re.search(r"\n  puzzleDrop\(grid, seed\)\{\n(.*?)\n  \}\n", src, re.S)
+                self.assertIsNotNone(m)
+                js = ("function puzzleDrop(grid, seed){\n" + m.group(1) + "\n}\n"
+                      "const cs=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+                      "console.log(JSON.stringify(cs.map(c=>puzzleDrop(c[0],c[1]))));")
+                out = subprocess.run([node, "-e", js], input=json.dumps(cases),
+                                     capture_output=True, text=True, timeout=60)
+                got = json.loads(out.stdout)
+                for (grid, seed), w in zip(cases, got):
+                    d = gm._puzzle_drop(grid, seed)
+                    self.assertEqual(w, None if d is None else [list(d[0]), d[1]])
         finally:
             if gm.state == "puzzle":
                 gm.leave_puzzles()

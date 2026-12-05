@@ -23,3 +23,6 @@ preview_*.png
 make_icon.py
 Output/
 *.exe
+
+# the puzzle generator's finds (tools/make_puzzles.py)
+tools/puzzle_pool/

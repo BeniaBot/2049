@@ -271,7 +271,7 @@ STRINGS = {
         "puzzle_goal":"הגיעו ל-{t} ב-{k} מהלכים",
         "moves_left":"נשארו {k} מהלכים",
         "move_left":"נשאר מהלך אחד",
-        "puzzle_rule":"בחידה לא נופלים אריחים חדשים",
+        "puzzle_rule":"בחידה לא נופלים אריחים חדשים", "puzzle_rule_tiles":"נופלים אריחים - בכל ניסיון באותם מקומות",
         "puzzle_solved":"פתרתם!",
         "puzzle_failed":"לא הפעם",
         "next":"הבאה",
@@ -523,7 +523,7 @@ STRINGS = {
         "puzzle_goal":"Make {t} in {k} moves",
         "moves_left":"{k} moves left",
         "move_left":"1 move left",
-        "puzzle_rule":"No new tiles appear in a puzzle",
+        "puzzle_rule":"No new tiles appear in a puzzle", "puzzle_rule_tiles":"New tiles fall - in the same places every try",
         "puzzle_solved":"Solved!",
         "puzzle_failed":"Not this time",
         "next":"Next",
@@ -2478,7 +2478,11 @@ class Game:
             if len(entry) > 2:
                 highest_merge = max(highest_merge, entry[2])
         self.pending_merges = []
-        if self.state == "puzzle":            # no new tile, no best, no save
+        if self.state == "puzzle":            # no best, no save; a new tile only 'like the game'
+            if self.pending_spawn is not None:
+                fv, _, at = self.pending_spawn
+                s = self.board.spawn(force_value=fv, at=at)
+                if s: self.pop_tiles[(s[0], s[1])] = 1.0
             self.pending_spawn = None
             if merged_any: self.play_merge(highest_merge)
             else: self.play_sound("spawn")
@@ -3341,7 +3345,7 @@ class Game:
                 self.screen.blit(t, (x+w/2-t.get_width()/2/self.SS, y+24-38*p))
             self._score_pops = live
 
-    # ---- puzzles: a fixed board, no new tiles, one solution (puzzles2049.py) ----
+    # ---- puzzles: a fixed board, one solution (puzzles2049.py); quiet, or new tiles "like the game" ----
     _STASH = ("board", "history", "won", "keep_going", "cheat_used_this_game", "_move_no",
               "_armed_clean", "_tip", "_records", "pilot_used_this_game")
 
@@ -3385,7 +3389,29 @@ class Game:
         changed, anims, merges = self.board.move(direction)
         self.anim_tiles = anims; self.anim_time = 0.0; self.animating = True
         self.pending_merges = merges; self.pending_spawn = None
+        p = PUZZLES[pz["i"]]
+        if p.get("spawn") and self.board.max_tile() < p["target"]:
+            d = self._puzzle_drop(self.board.grid, p["spawn"])
+            if d:
+                self.pending_spawn = (d[1], False, d[0])   # falls when the slide ends
         pz["left"] -= 1; pz["path"].append(direction); pz["hint"] = None
+
+    @staticmethod
+    def _puzzle_drop(grid, seed):
+        """The new tile of a puzzle 'like the real game': decided by the
+        board alone, so the same moves bring the same tiles on a retry
+        (= drop() in tools/make_puzzles.py and puzzleDrop in index.html).
+        -> ((row, col), value), or None on a full board."""
+        n = len(grid)
+        ranks = [v.bit_length() - 1 if v else 0 for row in grid for v in row]
+        h = (2166136261 ^ seed) & 0xFFFFFFFF
+        for v in ranks:
+            h = ((h ^ v) * 16777619) & 0xFFFFFFFF
+        empty = [i for i, v in enumerate(ranks) if v == 0]
+        if not empty:
+            return None
+        i = empty[h % len(empty)]
+        return (i // n, i % n), (4 if (h >> 24) % 10 == 0 else 2)
 
     def _puzzle_check(self):
         pz = self.puzzle
@@ -3438,7 +3464,7 @@ class Game:
         goal = self.f_med.render(self.shape(L("puzzle_goal").format(t=p["target"], k=k)), True, TEXT_DARK)
         self.screen.blit(goal, (self.W / 2 - goal.get_width() / 2 / self.SS, 96))
         left = L("move_left") if pz["left"] == 1 else L("moves_left").format(k=pz["left"])
-        sub = pz["hint"] or (left + " \u00b7 " + L("puzzle_rule"))
+        sub = pz["hint"] or (left + " \u00b7 " + L("puzzle_rule_tiles" if p.get("spawn") else "puzzle_rule"))
         st = self.f_tiny.render(self.shape(sub), True, ACCENT if pz["hint"] else (156, 141, 126))
         self.screen.blit(st, (self.W / 2 - st.get_width() / 2 / self.SS, 134))
         self._draw_board_area()
