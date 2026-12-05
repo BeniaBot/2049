@@ -36,6 +36,7 @@ class PilotLink:
             args += ["--font", font]
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, env=env, close_fds=True)
+        self._job = _dies_with_us(self.proc)
         self._q = queue.Queue()
         self._wake = wake                 # called from the reader: a line came in
         self.closed = False
@@ -99,3 +100,64 @@ class PilotLink:
                 self.proc.kill()
             except Exception:
                 pass
+        if self._job:                     # closing the job ends anything still in it
+            _close_handle(self._job)
+            self._job = None
+
+
+def _close_handle(h):
+    try:
+        import ctypes
+        ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h))
+    except Exception:
+        pass
+
+
+def _dies_with_us(proc):
+    """Put the pilot in a Windows job that is killed when its last handle
+    closes. Only the game holds that handle, so even if the game crashes the
+    pilot goes with it: a packed game runs from a temporary folder that is
+    removed on exit, and the pilot must never keep a file there locked.
+    Returns the job's handle, or None (not Windows, or it failed - then the
+    pilot still closes when its input ends)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Basic(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64),
+                        ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD),
+                        ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t),
+                        ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t),
+                        ("PriorityClass", wintypes.DWORD),
+                        ("SchedulingClass", wintypes.DWORD)]
+
+        class Extended(ctypes.Structure):
+            _fields_ = [("Basic", Basic),
+                        ("Io", ctypes.c_uint64 * 6),
+                        ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        k32 = ctypes.windll.kernel32
+        k32.CreateJobObjectW.restype = ctypes.c_void_p
+        k32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k32.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            return None
+        info = Extended()
+        info.Basic.LimitFlags = 0x2000            # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if (k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))   # extended limits
+                and k32.AssignProcessToJobObject(job, int(proc._handle))):
+            return job
+        _close_handle(job)
+    except Exception:
+        pass
+    return None

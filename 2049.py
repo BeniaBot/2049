@@ -4506,6 +4506,10 @@ class Game:
                 self.new_game()
         elif k == "bye":
             self._link_flying = False
+        elif k == "ready":
+            # a test with no mouse (the weak computer): set TWENTY49_PILOT_FLY
+            # and click the plane - it flies once it has the board
+            self._link_fly_asked = bool(os.environ.get("TWENTY49_PILOT_FLY"))
         self._force_draw = True
 
     def _link_step(self):
@@ -4534,6 +4538,9 @@ class Game:
                 self._link_move = None
                 vals = ",".join(str(v) for row in self.board.grid for v in row)
                 lk.send("board %d %s %d %s" % (self._link_seq, vals, self.board.score, st))
+        if self._link_fly_asked and self._link_sig is not None:
+            self._link_fly_asked = False
+            lk.send("fly")
         if not self._link_flying:
             return
         now = time.monotonic()
@@ -5740,6 +5747,7 @@ class Game:
         import subprocess
         path = self._update_file
         env = independent_env()
+        self._link_close()                     # the pilot must not outlive us: it runs from our folder
         try:
             if self.update_kind == "installer":
                 release_single_instance()      # the installer checks our mutex
@@ -5971,6 +5979,7 @@ class Game:
     _link_sig = None           # what the last board it was told looked like
     _link_cfg_sent = None
     _link_ready_at = 0.0
+    _link_fly_asked = False    # TWENTY49_PILOT_FLY: fly as soon as it opens (tests without a mouse)
     _hitchy_runs = 0
     _last_sig = None
     _last_draw = 0.0
