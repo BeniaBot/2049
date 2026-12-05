@@ -2860,8 +2860,10 @@ class Game:
         sel_y = 100
         # refresh (new game) icon at far right
         self.refresh_box = pygame.Rect(self.W-M-42, sel_y, 42, 42)
-        self.screen.rect(BOARD_BG, self.refresh_box, border_radius=8)
-        self._refresh_icon(self.refresh_box.center, 12)
+        mp = None if self._behind else self._mouse_logical()
+        hot = mp is not None and self.refresh_box.collidepoint(mp)
+        self.screen.rect((172, 157, 143) if hot else BOARD_BG, self.refresh_box, border_radius=8)
+        self._refresh_icon(self.refresh_box)
         # size selector box + arrows to the left of refresh
         self.sel_box = pygame.Rect(self.refresh_box.x-10-84, sel_y, 84, 42)
         self.screen.rect(BOARD_BG, self.sel_box, border_radius=8)
@@ -3282,14 +3284,43 @@ class Game:
             pts = [(cx, cy+s), (cx-s, cy-s), (cx+s, cy-s)]
         self.screen.polygon(TEXT_DARK, pts)
 
-    def _refresh_icon(self, center, r):
-        cx, cy = center
-        rect = pygame.Rect(cx-r, cy-r, 2*r, 2*r)
-        self.screen.arc(TEXT_LIGHT, rect, 0.6, 5.6, 3)
-        # arrow head
-        ax, ay = cx + r*math.cos(0.6), cy - r*math.sin(0.6)
-        self.screen.polygon(TEXT_LIGHT,
-                            [(ax+4, ay-2), (ax-3, ay-5), (ax+2, ay+4)])
+    def _refresh_icon(self, box):
+        """New game: a round arrow going clockwise, its head at the top
+        pointing into the gap. Drawn once large and shrunk to the screen's
+        own pixels - a thick pygame arc has holes and a jagged edge (it read
+        as a broken letter C)."""
+        px = max(1, round(box.w * self.SS))
+        cache = self.__dict__.setdefault("_refresh_png", {})
+        im = cache.get(px)
+        if im is None:
+            k = 4                                   # supersampling
+            n = px * k
+            big = pygame.Surface((n, n), pygame.SRCALPHA)
+            u = n / 42.0                            # one logical pixel of the box
+            cx = cy = n / 2
+            R, w = 10.2 * u, 3.4 * u                # the ring's middle, its stroke
+            t0, t1 = math.radians(-28), math.radians(250)   # tail ... head (clockwise)
+            steps = 64
+            outer, inner = [], []
+            for i in range(steps + 1):
+                t = t0 + (t1 - t0) * i / steps
+                c, s = math.cos(t), math.sin(t)
+                outer.append((cx + (R + w / 2) * c, cy + (R + w / 2) * s))
+                inner.append((cx + (R - w / 2) * c, cy + (R - w / 2) * s))
+            pygame.draw.polygon(big, TEXT_LIGHT, outer + inner[::-1])
+            pygame.draw.circle(big, TEXT_LIGHT,                     # a round tail
+                               (cx + R * math.cos(t0), cy + R * math.sin(t0)), w / 2)
+            h, ln = 2.1 * w / 2 * 1.45, 2.0 * w                     # the head: half-width, length
+            tip_t = t1 + ln / R
+            tip = (cx + R * math.cos(tip_t), cy + R * math.sin(tip_t))
+            back = t1 - 0.06                                         # a hair over the ring's end
+            pygame.draw.polygon(big, TEXT_LIGHT, [
+                (cx + (R + h) * math.cos(back), cy + (R + h) * math.sin(back)),
+                tip,
+                (cx + (R - h) * math.cos(back), cy + (R - h) * math.sin(back))])
+            im = pygame.transform.smoothscale(big, (px, px))
+            cache[px] = im
+        self.screen.blit_topleft_scaled(im, (box.x, box.y))
 
     def _draw_bottom_bar(self):
         L = self.L
