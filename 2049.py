@@ -280,9 +280,21 @@ STRINGS = {
         "hint":"רמז",
         "hint_move":"המהלך הבא: {d}",
         "hint_restart":"התחילו מחדש - הדרך הזאת לא תצליח",
-        "level_easy":"קלה",
-        "level_mid":"בינונית",
+        "level_easy":"קל",
+        "level_mid":"בינוני",
         "level_hard":"קשה",
+        "puzzle_rule_sure":"אריחים אקראיים - ויש דרך שמצליחה מול כל אריח",
+        "pz_tip":"טיפ",
+        "pzt_g1":"מתחילים מהסוף: איפה ייווצר אריח המטרה, ומאילו שני אריחים",
+        "pzt_g2":"האיחוד הכי גדול שאפשר עכשיו הוא לא תמיד הנכון",
+        "pzt_g3":"לפעמים צריך קודם להזיז אריח למקום, ורק אחר כך לאחד",
+        "pzt_g4":"שני אריחים שווים יתאחדו רק אם יגיעו צמודים באותה שורה או עמודה",
+        "pzt_g5":"מהלך שלא מקרב למטרה - מבזבז מהלך",
+        "pzt_g6":"שימו לב מאיזה צד מתחיל האיחוד: האריחים נצמדים לכיוון התנועה",
+        "pzt_t1":"האריח החדש נופל אחרי כל מהלך - הסתכלו לאן הוא נפל",
+        "pzt_t2":"אריח חדש יכול לחסום שורה. כדאי לתכנן לאן הוא ייפול",
+        "pzt_s1":"מהלך שמשאיר משבצת ריקה אחת קובע לאן ייפול האריח הבא",
+        "pzt_s2":"הדרך הבטוחה לא נותנת לאריח החדש מקום שבו יפריע",
         "solved_mark":"פתורה",
         "all_solved":"פתרתם את כל החידות!",
         "yes":"\u05db\u05df",
@@ -535,6 +547,18 @@ STRINGS = {
         "level_easy":"easy",
         "level_mid":"medium",
         "level_hard":"hard",
+        "puzzle_rule_sure":"Random new tiles - one way wins against any tile",
+        "pz_tip":"Tip",
+        "pzt_g1":"Start from the end: where will the target tile form?",
+        "pzt_g2":"The biggest merge you can make now is not always the right one",
+        "pzt_g3":"Sometimes a tile must move into place first, and merge later",
+        "pzt_g4":"Equal tiles merge only when they meet in one row or column",
+        "pzt_g5":"A move that does not bring you closer is a wasted move",
+        "pzt_g6":"Tiles pack toward the move - the far end merges first",
+        "pzt_t1":"A new tile falls after every move - look where it landed",
+        "pzt_t2":"A new tile can block a row. Plan where it will fall",
+        "pzt_s1":"A move that leaves one empty cell decides where the next tile falls",
+        "pzt_s2":"The sure way leaves the new tile nowhere to get in the way",
         "solved_mark":"solved",
         "all_solved":"You solved every puzzle!",
         "yes":"Yes",
@@ -878,7 +902,7 @@ def default_config():
         # the pilot at all: off, no plane on the game screen (some players
         # want none of it - it takes the fun away)
         "pilot_on": True,
-        "puzzles_solved": [], "puzzle_at": 0,
+        "puzzles_solved": [], "puzzle_at": 0, "puzzle_tip": 0,
         "profiles":[
             {"map":{}},
             {"map":{"force_4":pygame.K_LSHIFT}},
@@ -975,6 +999,7 @@ def _sanitize_config(cfg):
     cfg["puzzles_solved"] = sorted({i for i in ps if i in ids}) if isinstance(ps, list) else []
     pick("puzzle_at", lambda v: isinstance(v, int) and not isinstance(v, bool)
          and 0 <= v < len(PUZZLES))
+    pick("puzzle_tip", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 6)
     for k in ("sound", "infinite", "show_tips", "resume_game", "persist_cheats",
               "count_cheats_in_best"):
         pick(k, lambda v: isinstance(v, bool))
@@ -3363,9 +3388,49 @@ class Game:
         self.state = "game"
         self._game_stash = None
 
+    PZ_LEVELS = ("easy", "mid", "hard")
+    # tips that show under a puzzle, one each new puzzle, in turn: general
+    # ones, and ones for its kind (new tiles / sure against any tile)
+    PZ_TIPS = {"": ("pzt_g1", "pzt_g2", "pzt_g3", "pzt_g4", "pzt_g5", "pzt_g6"),
+               "tiles": ("pzt_t1", "pzt_t2"), "sure": ("pzt_s1", "pzt_s2")}
+
+    @staticmethod
+    def _pz_level(p):
+        return p.get("level") or ("easy" if p["moves"] <= 3 else "mid" if p["moves"] == 4 else "hard")
+
+    @staticmethod
+    def _pz_kind(p):
+        return "sure" if p.get("sure") else "tiles" if p.get("spawn") else ""
+
+    def _pz_in_level(self, level):
+        return [i for i, p in enumerate(PUZZLES) if self._pz_level(p) == level]
+
+    def _pz_step(self, delta):
+        """Next / previous within the level shown."""
+        ids = self._pz_in_level(self._pz_level(PUZZLES[self.puzzle["i"]]))
+        j = ids.index(self.puzzle["i"]) if self.puzzle["i"] in ids else 0
+        self._load_puzzle(ids[(j + delta) % len(ids)])
+
+    def _pz_goto_level(self, level):
+        """A level's tab: its first puzzle not yet solved (or its first)."""
+        ids = self._pz_in_level(level)
+        if not ids:
+            return
+        solved = set(self.cfg.get("puzzles_solved", []))
+        self._load_puzzle(next((i for i in ids if PUZZLES[i]["id"] not in solved), ids[0]))
+
+    def _pz_tip(self, p):
+        k = self.cfg.get("puzzle_tip", 0)
+        own = self.PZ_TIPS.get(self._pz_kind(p), ())
+        if own and k % 2 == 0:
+            return self.L(own[(k // 2) % len(own)])
+        return self.L(self.PZ_TIPS[""][k % len(self.PZ_TIPS[""])])
+
     def _load_puzzle(self, i):
         self._finish_now()
         i %= len(PUZZLES)
+        if getattr(self, "puzzle", None) is None or self.puzzle.get("i") != i:
+            self.cfg["puzzle_tip"] = self.cfg.get("puzzle_tip", 0) + 1     # a new puzzle: the next tip
         p = PUZZLES[i]
         n = p["n"]
         b = Board(n)
@@ -3453,10 +3518,26 @@ class Game:
             self.pz_back = Button((self.W - M - bw, 16, bw, 34), L("back"), self.f_small,
                                   base=BTN_BG, text_col=TEXT_LIGHT)
         self.pz_back.draw(self.screen)
-        # which puzzle, its level, solved or not
+        # the three levels, as tabs between the title and "back", in reading order
+        lv = self._pz_level(p)
+        if rtl:
+            lo, hi = M + bw + 14, self.W - M - title.get_width() / self.SS - 14
+        else:
+            lo, hi = M + title.get_width() / self.SS + 14, self.W - M - bw - 14
+        gap = 6
+        tw = min(104, (hi - lo - 2 * gap) / 3)
+        x0 = (lo + hi) / 2 - (3 * tw + 2 * gap) / 2
+        order = self.PZ_LEVELS[::-1] if rtl else self.PZ_LEVELS
+        self.pz_tabs = {}
+        for j, key in enumerate(order):
+            b = Button((x0 + j * (tw + gap), 16, tw, 34), L("level_" + key).capitalize(), self.f_small,
+                       base=ACCENT if key == lv else BTN_BG, text_col=TEXT_LIGHT)
+            b.draw(self.screen)
+            self.pz_tabs[key] = b
+        # which puzzle of its level, solved or not
         k = p["moves"]
-        level = L("level_easy") if k <= 3 else L("level_mid") if k == 4 else L("level_hard")
-        info = L("puzzle_n").format(i=pz["i"] + 1, n=len(PUZZLES)) + " \u00b7 " + level
+        ids = self._pz_in_level(lv)
+        info = L("puzzle_n").format(i=(ids.index(pz["i"]) + 1) if pz["i"] in ids else 1, n=len(ids))
         if p["id"] in self.cfg.get("puzzles_solved", []):
             info += " \u00b7 " + L("solved_mark") + " \u2713"
         t = self.f_tiny.render(self.shape(info), True, (156, 141, 126))
@@ -3464,7 +3545,8 @@ class Game:
         goal = self.f_med.render(self.shape(L("puzzle_goal").format(t=p["target"], k=k)), True, TEXT_DARK)
         self.screen.blit(goal, (self.W / 2 - goal.get_width() / 2 / self.SS, 96))
         left = L("move_left") if pz["left"] == 1 else L("moves_left").format(k=pz["left"])
-        sub = pz["hint"] or (left + " \u00b7 " + L("puzzle_rule_tiles" if p.get("spawn") else "puzzle_rule"))
+        rule = {"sure": "puzzle_rule_sure", "tiles": "puzzle_rule_tiles"}.get(self._pz_kind(p), "puzzle_rule")
+        sub = pz["hint"] or (left + " \u00b7 " + L(rule))
         st = self.f_tiny.render(self.shape(sub), True, ACCENT if pz["hint"] else (156, 141, 126))
         self.screen.blit(st, (self.W / 2 - st.get_width() / 2 / self.SS, 134))
         self._draw_board_area()
@@ -3483,6 +3565,9 @@ class Game:
                        text_col=TEXT_LIGHT)
             b.draw(self.screen)
             self.pz_buttons[key] = b
+        # a tip for puzzles, a new one with each new puzzle
+        tip = self.f_tiny.render(self.shape(L("pz_tip") + ": " + self._pz_tip(p)), True, (156, 141, 126))
+        self.screen.blit(tip, (self.W / 2 - tip.get_width() / 2 / self.SS, y + 50))
         # solved / not this time, on the board
         self.overlay_buttons = {}
         if pz["done"] == "won":
@@ -3497,7 +3582,8 @@ class Game:
             if self.pz_back.hit(e.pos):
                 self.leave_puzzles(); return
             for key, b in list(getattr(self, "overlay_buttons", {}).items()) + \
-                    list(getattr(self, "pz_buttons", {}).items()):
+                    list(getattr(self, "pz_buttons", {}).items()) + \
+                    [("lvl:" + k, b) for k, b in getattr(self, "pz_tabs", {}).items()]:
                 if b.hit(e.pos):
                     act = key; break
             if act is None:
@@ -3525,10 +3611,12 @@ class Game:
                 if d:
                     self.handle_move(d)
                 return
-        if act == "next":
-            self._load_puzzle(self.puzzle["i"] + 1)
+        if act and act.startswith("lvl:"):
+            self._pz_goto_level(act[4:])
+        elif act == "next":
+            self._pz_step(1)
         elif act == "prev":
-            self._load_puzzle(self.puzzle["i"] - 1)
+            self._pz_step(-1)
         elif act == "retry":
             self._load_puzzle(self.puzzle["i"])
         elif act == "hint":
