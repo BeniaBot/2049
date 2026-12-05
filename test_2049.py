@@ -1368,6 +1368,7 @@ class TestGameFlow(unittest.TestCase):
     def test_a_slow_computer_draws_at_a_lower_quality(self):
         gm = self.game
         saved = (gm.cfg.get("render_quality"), gm._quality)
+        drops = gm.cfg.get("quality_drops", 0)
         try:
             gm._set_quality(2.0)
             for _ in range(60):
@@ -1377,10 +1378,21 @@ class TestGameFlow(unittest.TestCase):
                 gm._note_frame_time(0.030)              # a slow one
             self.assertEqual(gm._quality, 1.0)
             self.assertEqual(gm.cfg["render_quality"], 1.0)    # and next time too
+            self.assertEqual(gm.cfg["quality_drops"], drops + 1)
             self.assertEqual(gm._render_surf.get_size(), (gm.win_w, gm.win_h))
             gm._force_draw = True; gm.frame(1 / 60)     # draws at it
         finally:
             gm._set_quality(saved[1]); gm.cfg["render_quality"] = saved[0]
+            gm.cfg["quality_drops"] = drops
+
+    def test_a_lower_quality_is_tried_again_on_a_new_start(self):
+        """Stepped down once (a busy moment): the next start is sharp again;
+        stepped down on QUALITY_TRIES starts: it stays lower."""
+        for drops, want in ((1, 2.0), (g.QUALITY_TRIES - 1, 2.0), (g.QUALITY_TRIES, 1.0)):
+            with open(g.CONFIG_PATH, "w", encoding="utf-8") as f:
+                json.dump({"config_version": 4, "render_quality": 1.0, "quality_drops": drops}, f)
+            self.assertEqual(g.start_quality(g.load_config()), want, drops)
+        self.assertEqual(g.start_quality({}), 2.0)
 
     def test_stalls_in_two_windows_running_lower_the_quality_one_does_not(self):
         # fast frames, but a 300 ms stall now and then: the drawing takes more

@@ -861,7 +861,18 @@ DIFFICULTY_EVIL_P = {"normal": 0.0, "hard": 0.30, "evil": 0.75, "impossible": 1.
 BOARD_SIZES = (4, 5, 6)
 # Drawing is done at this many times the window's pixels, then shrunk (crisp
 # edges). A slow computer steps down on its own (Game._note_frame_time).
-RENDER_QUALITIES = (2.0, 1.0)     # 1.5 saved ~10% only: a non-integer shrink is costly too
+QUALITY_TRIES = 3                 # a lower quality stays only once it was needed on this many starts
+RENDER_QUALITIES = (2.0, 1.0)
+
+
+def start_quality(cfg):
+    """The drawing quality a start begins at. Stepped down before - maybe the
+    computer was only busy then (a build, an update): the sharp quality is
+    tried again, until it stepped down on QUALITY_TRIES starts."""
+    q = float(cfg.get("render_quality", 2.0))
+    if q < RENDER_QUALITIES[0] and cfg.get("quality_drops", 0) < QUALITY_TRIES:
+        q = RENDER_QUALITIES[0]
+    return q     # 1.5 saved ~10% only: a non-integer shrink is costly too
 SLOW_FRAME = 0.012          # s: a frame drawn slower than this, typically, is too slow
 HITCH_FRAME = 0.08          # s: a frame this long is a stall an eye sees
 
@@ -896,6 +907,7 @@ def default_config():
         "persist_cheats":False,
         "count_cheats_in_best":False, "difficulty":"normal",
         "render_quality": 2.0,       # see Game._note_frame_time
+        "quality_drops": 0,          # starts it stepped down on (QUALITY_TRIES)
         # the pilot (pilot2049): how it thinks and plays, and whether a game
         # it played in counts for the best (like the cheats: off)
         "pilot_mode": "auto", "pilot_pace": "normal", "pilot_corner": "bottom_right",
@@ -996,6 +1008,7 @@ def _sanitize_config(cfg):
     pick("language", lambda v: v in STRINGS)
     pick("difficulty", lambda v: v in DIFFICULTY_EVIL_P)
     pick("render_quality", lambda v: v in RENDER_QUALITIES and not isinstance(v, bool))
+    pick("quality_drops", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 6)
     if isinstance(cfg.get("pilot_mode"), str):        # four modes before, two now
         cfg["pilot_mode"] = pilotmod.OLD_MODES.get(cfg["pilot_mode"], cfg["pilot_mode"])
     pick("pilot_mode", lambda v: v in pilotmod.MODES)
@@ -1934,7 +1947,7 @@ class Game:
         self.win_h = round(self.H * self.view_scale)
         # drawing scale = exactly twice the window's pixels per logical unit,
         # so the final shrink is 2:1 (a 1.6:1 shrink at 125% made it soft)
-        self._quality = float(self.cfg.get("render_quality", 2.0))
+        self._quality = start_quality(self.cfg)
         self.SS = self._quality * self.win_w / self.W
         self.window = pygame.display.set_mode((self.win_w, self.win_h))
         # paint the background at once: the window never shows black
@@ -4776,12 +4789,42 @@ class Game:
             cx, cy = P(.20, .20)
             self._spark(cx, cy, w * 0.13, (237, 194, 46), 0.0, 0.32)
 
+    def _pilot_png(self, w, h, dark=False):
+        """The pilot's icon (pilot_icon.png - drawn large and smooth by
+        tools/make_pilot_icon.py), shrunk to the screen's own pixels, the
+        plane flying to the reading end. None if the file is missing."""
+        key = (round(w * self.SS), round(h * self.SS), self.is_rtl(), dark)
+        cache = self.__dict__.setdefault("_pilot_png_cache", {})
+        if key not in cache:
+            src = self.__dict__.get("_pilot_png_src")
+            if src is None:
+                try:
+                    src = pygame.image.load(resource_path("pilot_icon.png")).convert_alpha()
+                except Exception:
+                    src = False
+                self._pilot_png_src = src
+            if not src:
+                cache[key] = None
+            else:
+                im = pygame.transform.smoothscale(src, (max(1, key[0]), max(1, key[1])))
+                if key[2]:
+                    im = pygame.transform.flip(im, True, False)
+                if dark:
+                    im = im.copy()
+                    im.fill((222, 222, 222), special_flags=pygame.BLEND_RGB_MULT)
+                cache[key] = im
+        return cache[key]
+
     def _pilot_icon(self, rect, running, hover=False):
         if running:                                   # the in-game pilot flies: a soft halo
             k = 0.5 + 0.5 * math.sin(time.monotonic() * 4)
             self.screen.rect((214, 196, 168), rect.inflate(6 + 3 * k, 6 + 3 * k), 2, border_radius=12)
         mp = None if (self._behind or not hover) else self._mouse_logical()
         hot = mp is not None and rect.collidepoint(mp)
+        im = self._pilot_png(rect.w, rect.h, dark=hot)
+        if im is not None:
+            self.screen.blit_topleft_scaled(im, (rect.x, rect.y))
+            return
         self.screen.rect(self.PLANE_BG_H if hot else self.PLANE_BG, rect, border_radius=max(6, rect.w // 5))
         self._plane(rect.inflate(-rect.w * 0.12, -rect.h * 0.12))
 
@@ -4813,8 +4856,12 @@ class Game:
         else:
             badge.x = card.x + 10; stop.right = card.right - 5; pace.right = stop.x - 6
             self.screen.blit(tt, (badge.right + 10, y + 9))
-        self.screen.rect(self.PLANE_BG, badge, border_radius=6)
-        self._plane(badge.inflate(-4, -4), sparkle=False)
+        im = self._pilot_png(badge.w, badge.h)
+        if im is not None:
+            self.screen.blit_topleft_scaled(im, (badge.x, badge.y))
+        else:
+            self.screen.rect(self.PLANE_BG, badge, border_radius=6)
+            self._plane(badge.inflate(-4, -4), sparkle=False)
         mp = None if self._behind else self._mouse_logical()
         on = lambda r: mp is not None and r.collidepoint(mp)
         # the pace: one, two or three chevrons
@@ -6089,7 +6136,9 @@ class Game:
         typically take longer than SLOW_FRAME, this computer draws at a lower
         quality from now on (and next time - it is saved). On a fast machine
         a frame is ~9 ms at the top quality (measured 3.12.2026), so only a
-        slow one ever steps down; it never steps back up by itself."""
+        slow one ever steps down. A new start tries the top quality again
+        until it stepped down on QUALITY_TRIES starts: a busy moment (a
+        build, an update) does not blur the game for good."""
         ft = self._frame_times
         ft.append(secs)
         if len(ft) < 30:
@@ -6123,6 +6172,7 @@ class Game:
         if lower:
             self._set_quality(lower[0])
             self.cfg["render_quality"] = self._quality
+            self.cfg["quality_drops"] = self.cfg.get("quality_drops", 0) + 1
             self._cfg_dirty = True
 
     def _set_quality(self, q):
@@ -6132,6 +6182,7 @@ class Game:
                                             round(q * self.win_h))).convert_alpha()
         self.screen = ScaledScreen(self._render_surf, self.SS)
         self.__dict__.pop("_glow_cache", None)     # sized for the old scale
+        self.__dict__.pop("_pilot_png_cache", None)
         self._load_fonts()
         self._force_draw = True
 

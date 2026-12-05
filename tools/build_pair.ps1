@@ -21,7 +21,7 @@ function Build([string]$src, [string]$dest) {
             '--add-data',"$src\Rubik-Bold.ttf;.",'--add-data',"$src\Rubik-Medium.ttf;.",
             '--add-data',"$src\DejaVuSans.ttf;.",'--add-data',"$src\DejaVuSans-Bold.ttf;.",
             '--add-data',"$src\icon.ico;.",'--add-data',"$src\icon_64.png;.",
-            '--add-data',"$src\icon_256.png;.",'--add-data',"$src\avatar.png;.",'--add-data',"$src\article.html;.",
+            '--add-data',"$src\icon_256.png;.",'--add-data',"$src\avatar.png;.",'--add-data',"$src\pilot_icon.png;.",'--add-data',"$src\article.html;.",
             '--distpath',"$src\dist",'--workpath',$work,'--specpath',$work)
   # the standalone pilot (its own window), packed when it is here
   # Start-Process joins its arguments with spaces and quotes nothing: the space in the name needs quotes
