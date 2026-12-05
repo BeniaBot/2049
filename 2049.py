@@ -20,6 +20,7 @@ from collections import deque
 
 import brain2049 as brain
 import pilot2049 as pilotmod
+import pilotlink
 from puzzles2049 import PUZZLES
 # The C engine (engine2049.dll + engine2049.py, 4x4 only): packed next to the
 # game, the hidden assists search deep with it - 'exactly what you need' and
@@ -237,6 +238,9 @@ STRINGS = {
         "pilot_one":"מהלך אחד",
         "pilot_settings":"הגדרות הטייס",
         "pp_sub":"משחק במקומך ומסדר את הלוח", "pp_start":"התחל לשחק",
+        "pp_on":"טייס במשחק", "pp_on_d":"כפתור מטוס במסך, וחלון טייס משלו",
+        "pp_on_note":"לחיצה על המטוס פותחת את חלון הטייס ליד המשחק",
+        "pp_off_note":"כבוי: אין כפתור טייס, והמשחק כולו שלך",
         "pp_new":"משחק חדש עם הטייס",
         "pp_small":"בלוח {n} הטייס חלש יותר, ובוחר לבד איך לחשוב ואיפה לבנות. העברת אריח - רק בלוח 4×4.",
         "pp_hint_fast":"מחשבה קצרה וזריזה", "pp_hint_balanced":"חכמה ועדיין זריזה",
@@ -486,6 +490,9 @@ STRINGS = {
         "pilot_one":"One move",
         "pilot_settings":"Pilot settings",
         "pp_sub":"Plays the game for you", "pp_start":"Start playing",
+        "pp_on":"The pilot", "pp_on_d":"A plane button, and a window of its own",
+        "pp_on_note":"A click on the plane opens the pilot's window",
+        "pp_off_note":"Off: no pilot button - the game is all yours",
         "pp_new":"New game with the pilot",
         "pp_small":"On a {n} board the pilot is weaker, and picks how to think and where to build by itself. Moving a tile: 4×4 only.",
         "pp_hint_fast":"A short, quick think", "pp_hint_balanced":"Smart and still quick",
@@ -868,6 +875,9 @@ def default_config():
         "pilot_mode": "auto", "pilot_pace": "normal", "pilot_corner": "bottom_right",
         "pilot_chain": "any", "pilot_guard": True, "pilot_relocate": True,
         "pilot_in_best": False,
+        # the pilot at all: off, no plane on the game screen (some players
+        # want none of it - it takes the fun away)
+        "pilot_on": True,
         "puzzles_solved": [], "puzzle_at": 0,
         "profiles":[
             {"map":{}},
@@ -2526,7 +2536,7 @@ class Game:
             # assists that need one make it on the spot (_analysis_now)
             self._pending_coach.clear()
             return
-        if how != "new" and self.pilot.running:
+        if how != "new" and (self.pilot.running or self._link_flying):
             # the pilot flies: no tip is shown, so no analysis after each of
             # its moves - on a weak computer that thinking fought the pilot
             # and the window for one core (measured: frames up to 1.5 s).
@@ -2820,9 +2830,13 @@ class Game:
         self.game_buttons["puzzles"] = Button((M + 104 + 10, sel_y, pw, 42), L("puzzles"),
                                               self.f_small, base=ACCENT, text_col=TEXT_LIGHT)
         self.game_buttons["puzzles"].draw(self.screen)
-        # the pilot: left of the board size, its own colours
-        self.pilot_box = pygame.Rect(self.sel_box.x - 10 - 42, sel_y, 42, 42)
-        self._pilot_icon(self.pilot_box, self.pilot.running)
+        # the pilot: a paper plane left of the board size - only when the
+        # pilot is on at all (the settings can take it away)
+        if self.cfg.get("pilot_on", True):
+            self.pilot_box = pygame.Rect(self.sel_box.x - 10 - 42, sel_y, 42, 42)
+            self._pilot_icon(self.pilot_box, self.pilot.running, hover=True)
+        else:
+            self.pilot_box = pygame.Rect(0, 0, 0, 0)          # nothing to click
 
         # --- Board ---
         self._draw_board_area()
@@ -2842,7 +2856,8 @@ class Game:
         tip = self._tip
         flying = self.pilot.running and overlay is None
         shown = tip if (tip is not None and self.cfg.get("show_tips", False)
-                        and overlay is None and not flying) else None
+                        and overlay is None and not flying
+                        and not self._link_flying) else None
         if shown is not self._tip_drawn:
             old = self._tip_drawn
             self._tip_drawn = shown
@@ -3707,6 +3722,10 @@ class Game:
                 self.screen.line(MUTED, (cx + 3, cy), (cx - 3, cy + 6), 2)
             if ic:
                 self._pilot_icon(ic, False)
+                if not self.cfg.get("pilot_on", True):      # off: say so on the row itself
+                    off = self.f_tiny.render(self.shape(L("off")), True, MUTED)
+                    ow = off.get_width() / self.SS
+                    self.screen.blit(off, ((prow.x + 34) if rtl else (prow.right - 34 - ow), cy - 9))
         y = prow.bottom + 14
 
         # --- Reset buttons (settings + best): quiet, outlined, in reading
@@ -4198,6 +4217,26 @@ class Game:
         elif self.state=="pilot_task": self._task_ev(e)
         elif self.state=="pilot": self._pilot_panel_ev(e)
     def _game_ev(self, e):
+        if self._link_flying:
+            # the pilot's window flies: a click on the board, a move key or
+            # Esc takes the wheel (and is not a move); a click on the plane
+            # brings its window back; any other button takes the wheel and
+            # does its own thing
+            if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                if self.pilot_box.collidepoint(e.pos):
+                    self.open_pilot(); return
+                self._link_take_wheel()
+                if self._on_board(e.pos):
+                    return
+            elif e.type == pygame.KEYDOWN:
+                if e.key in (pygame.K_ESCAPE, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP,
+                             pygame.K_DOWN, pygame.K_a, pygame.K_d, pygame.K_w, pygame.K_s):
+                    self._link_take_wheel(); return
+                if self.taps_for_key(e.key):
+                    self._link_take_wheel()
+            elif e.type == pygame.MOUSEBUTTONUP:
+                self._drag_from = None
+                return
         if self.pilot.running:
             # the player takes the wheel: a click on the pilot or its stop
             # button, a move key or Esc stops it (and is not a move); any
@@ -4227,7 +4266,7 @@ class Game:
                 return
         if e.type==pygame.MOUSEBUTTONDOWN and e.button==1:
             if getattr(self, "pilot_box", None) and self.pilot_box.collidepoint(e.pos):
-                self.enter_pilot_panel("game"); return
+                self.open_pilot(); return
             ob = self.overlay_buttons
             if "keep" in ob and ob["keep"].hit(e.pos):
                 self.keep_going = True; self._save_game(force=True); return
@@ -4318,6 +4357,8 @@ class Game:
     def _pilot_step(self):
         p = self.pilot
         if not p.running:
+            if self._link_flying:
+                return                    # the pilot's window flies: the coach waits as well
             if self._coach_behind and not self.animating:
                 self._coach_behind = False
                 self._board_changed("resync")      # the coach looks again
@@ -4360,6 +4401,155 @@ class Game:
         if msg:
             self.toast = [self.L(msg).format(v=v), 200]
 
+    # ---- the pilot's own window: "2049 Pilot.exe", driven over a pipe ----
+    def open_pilot(self):
+        """The plane: the pilot's own window - opened, or brought back. On a
+        bigger board, or without the pilot's file, the panel in the game."""
+        if self.board.size == 4:
+            lk = self.plink
+            if lk is not None and lk.alive:
+                lk.send("show"); return
+            exe = pilotlink.find_exe(getattr(sys, "_MEIPASS", None), app_dir())
+            if exe:
+                try:
+                    hwnd = pygame.display.get_wm_info().get("window")
+                    self.plink = pilotlink.PilotLink(exe, hwnd, font=resource_path("Rubik-Bold.ttf"),
+                                                     env=independent_env(), wake=self._wake_loop)
+                except Exception:
+                    self.plink = None
+                if self.plink is not None:
+                    self._link_sig = self._link_cfg_sent = self._link_move = None
+                    self._link_flying = False
+                    return
+        self.enter_pilot_panel("game")
+
+    @staticmethod
+    def _wake_loop():
+        """From the link's reader: a line came in - the loop looks now."""
+        try:
+            pygame.event.post(pygame.event.Event(pygame.USEREVENT, {"pilot_link": True}))
+        except Exception:
+            pass
+
+    def _link_close(self):
+        lk, self.plink = self.plink, None
+        self._link_flying = False
+        self._link_move = None
+        if lk is not None:
+            lk.close()
+
+    def _link_state(self):
+        if self.board.size != 4:
+            return "small"
+        if self.state != "game":
+            return "away"                 # the settings, a puzzle...: it waits
+        if not self.board.can_move():
+            return "over"
+        if self.won and not self.keep_going:
+            return "won"
+        return "play"
+
+    def _link_cfg_line(self):
+        c = self.cfg
+        return "cfg mode=%s corner=%s chain=%s pace=%s" % (
+            c.get("pilot_mode", "auto"), c.get("pilot_corner", "bottom_right"),
+            c.get("pilot_chain", "any"), c.get("pilot_pace", "normal"))
+
+    def _link_apply_cfg(self, words):
+        """Its settings changed in its window: the game keeps them."""
+        known = {"mode": ("pilot_mode", pilotmod.MODES), "corner": ("pilot_corner", pilotmod.CORNERS),
+                 "chain": ("pilot_chain", pilotmod.CHAINS), "pace": ("pilot_pace", tuple(pilotmod.PACES))}
+        changed = False
+        for w in words:
+            k, _, v = w.partition("=")
+            if k in known and v in known[k][1] and self.cfg.get(known[k][0]) != v:
+                self.cfg[known[k][0]] = v
+                changed = True
+        if changed:
+            save_config(self.cfg)
+        self._link_cfg_sent = self._link_cfg_line()
+
+    def _link_take_wheel(self):
+        """The player plays: the pilot stops, quietly (no word on the screen -
+        it may be flying while someone watches)."""
+        if self.plink is not None:
+            self.plink.send("stop")
+        self._link_flying = False
+        self._link_move = None
+        self._drag_from = None
+
+    def _link_msg(self, m):
+        k = m[0]
+        if k == "move" and len(m) >= 3:
+            try:
+                seq = int(m[1])
+            except ValueError:
+                return
+            if seq == self._link_seq and m[2] in brain.DIR_NAMES:
+                self._link_move = (seq, m[2])
+        elif k == "flying":
+            on = len(m) > 1 and m[1] == "1"
+            self._link_flying, self._link_move = on, None
+            if on:
+                self._drag_from = None
+                if self.state == "game" and self.won and not self.keep_going:
+                    self.keep_going = True        # it plays on past 2048
+                    self._save_game(force=True)
+                self._link_ready_at = time.monotonic() + 0.05
+        elif k == "cfg":
+            self._link_apply_cfg(m[1:])
+        elif k == "task":
+            if self.state == "game":
+                self.enter_task()
+        elif k == "newgame":
+            if self.state == "game":
+                self.new_game()
+        elif k == "bye":
+            self._link_flying = False
+        self._force_draw = True
+
+    def _link_step(self):
+        """Every frame: what the pilot said, the board when it settles, and
+        its move when the pace allows."""
+        lk = self.plink
+        if lk is None:
+            return
+        for m in lk.poll():
+            self._link_msg(m)
+        if not lk.alive:
+            self.plink = None
+            self._link_flying = False
+            self._link_move = None
+            return
+        cl = self._link_cfg_line()
+        if cl != self._link_cfg_sent:             # changed here (the settings page)
+            lk.send(cl)
+            self._link_cfg_sent = cl
+        if not self.animating:
+            st = self._link_state()
+            sig = (st, tuple(map(tuple, self.board.grid)), self.board.score)
+            if sig != self._link_sig:
+                self._link_sig = sig
+                self._link_seq += 1
+                self._link_move = None
+                vals = ",".join(str(v) for row in self.board.grid for v in row)
+                lk.send("board %d %s %d %s" % (self._link_seq, vals, self.board.score, st))
+        if not self._link_flying:
+            return
+        now = time.monotonic()
+        if self.animating:
+            self._link_ready_at = now + self._pilot_pace()
+            return
+        mv = self._link_move
+        if mv is None or now < self._link_ready_at:
+            return
+        self._link_move = None
+        if mv[0] != self._link_seq or self._link_state() != "play":
+            return
+        self.handle_move(mv[1], by_pilot=True)
+        if not self.animating:                    # it did not move: never loop on it
+            self._link_take_wheel()
+
     def _on_board(self, pos):
         bx, by, bp, _, _ = self.board_geometry()
         return pygame.Rect(bx, by, bp, bp).collidepoint(pos)
@@ -4395,18 +4585,32 @@ class Game:
             pts.append((cx + math.cos(ang) * r, cy + math.sin(ang) * r))
         self.screen.polygon(col, pts)
 
-    def _pilot_icon(self, rect, running):
-        t = time.monotonic()
-        if running:                                   # a soft halo while it flies
-            k = 0.5 + 0.5 * math.sin(t * 4)
-            self.screen.rect((200, 180, 250), rect.inflate(6 + 3 * k, 6 + 3 * k), 2, border_radius=12)
-        sq = self._pilot_square(rect.w, rect.h, 9)
-        self.screen.surf.blit(sq, (round(rect.x * self.SS), round(rect.y * self.SS)))
-        turn = (t * 1.6) % (math.pi / 2) if running else 0.0
-        self._spark(rect.x + rect.w * 0.44, rect.y + rect.h * 0.56, rect.w * 0.30,
-                    (255, 255, 255), turn)
-        self._spark(rect.x + rect.w * 0.73, rect.y + rect.h * 0.27, rect.w * 0.12,
-                    (255, 240, 220), -turn)
+    PLANE_BG, PLANE_BG_H = (143, 122, 102), (124, 104, 86)
+
+    def _plane(self, rect, sparkle=True):
+        """A paper plane, flying up to the reading end, and (small, by its
+        tail) a little spark - the clever part, not the main thing."""
+        x, y, w, h = rect.x, rect.y, rect.w, rect.h
+        flip = self.is_rtl()
+
+        def P(u, v):
+            return (x + w * ((1 - u) if flip else u), y + h * v)
+        nose, wing, fold = P(.90, .14), P(.08, .46), P(.40, .58)
+        self.screen.polygon((255, 255, 255), [nose, wing, fold])
+        self.screen.polygon((226, 216, 204), [nose, fold, P(.60, .90)])
+        self.screen.polygon((190, 175, 158), [fold, P(.42, .80), P(.52, .70)])
+        if sparkle:
+            cx, cy = P(.20, .20)
+            self._spark(cx, cy, w * 0.13, (237, 194, 46), 0.0, 0.32)
+
+    def _pilot_icon(self, rect, running, hover=False):
+        if running:                                   # the in-game pilot flies: a soft halo
+            k = 0.5 + 0.5 * math.sin(time.monotonic() * 4)
+            self.screen.rect((214, 196, 168), rect.inflate(6 + 3 * k, 6 + 3 * k), 2, border_radius=12)
+        mp = None if (self._behind or not hover) else self._mouse_logical()
+        hot = mp is not None and rect.collidepoint(mp)
+        self.screen.rect(self.PLANE_BG_H if hot else self.PLANE_BG, rect, border_radius=max(6, rect.w // 5))
+        self._plane(rect.inflate(-rect.w * 0.12, -rect.h * 0.12))
 
     # ---- while it flies: a strip where the tip goes - what it does, its
     #      pace (a click changes it on the fly) and a stop ----
@@ -4436,9 +4640,8 @@ class Game:
         else:
             badge.x = card.x + 10; stop.right = card.right - 5; pace.right = stop.x - 6
             self.screen.blit(tt, (badge.right + 10, y + 9))
-        sq = self._pilot_square(22, 22, 6)
-        self.screen.surf.blit(sq, (round(badge.x * self.SS), round(badge.y * self.SS)))
-        self._spark(badge.centerx, badge.centery, 7.5, (255, 255, 255), (time.monotonic() * 1.6) % (math.pi / 2))
+        self.screen.rect(self.PLANE_BG, badge, border_radius=6)
+        self._plane(badge.inflate(-4, -4), sparkle=False)
         mp = None if self._behind else self._mouse_logical()
         on = lambda r: mp is not None and r.collidepoint(mp)
         # the pace: one, two or three chevrons
@@ -4771,8 +4974,13 @@ class Game:
 
     def _pp_small(self):
         """A 5x5 or 6x6 board: the coach's brain flies it - the thinking and
-        the corner are not asked there, so the panel does not show them."""
-        return self.board.size != 4
+        the corner are not asked there, so the panel does not show them
+        (from the settings it shows them all: they are the pilot's)."""
+        return self.board.size != 4 and getattr(self, "_pilot_back", "game") != "settings"
+
+    def _pp_settings(self):
+        """Opened from the settings: the pilot's settings, its on/off first."""
+        return getattr(self, "_pilot_back", "game") == "settings"
 
     def _pp_small_lines(self):
         n = self.board.size
@@ -4889,6 +5097,45 @@ class Game:
         self.pp_close = cl
         hot.append(cl)
 
+        if self._pp_settings():
+            self._pp_switch_row(X0, X1, Y, rtl, hv, hot)
+            self.pp_actions = {}
+        else:
+            self._pp_buttons(X0, X1, Y, rtl, hv, soft, hot)
+        pilot_on = c.get("pilot_on", True) or not self._pp_settings()
+        # off: only the close and the switch do anything
+        self._pp_rest(card, X0, X1, Y, rows, rtl, hv, soft, hot if pilot_on else [],
+                      put, centre, fit, MUTED, OFF, pilot_on)
+        mp = self._mouse_logical()
+        self._set_hand(any(mp is not None and r.collidepoint(mp) for r in hot))
+
+    def _pp_switch_row(self, X0, X1, Y, rtl, hv, hot):
+        """The pilot at all: a row with a switch (and a line on what it means)."""
+        L = self.L; SS = self.SS; MUTED = (156, 141, 126)
+        on = self.cfg.get("pilot_on", True)
+        row = pygame.Rect(X0, Y + 80, X1 - X0, 66)
+        self.screen.rect(self.SOFT_H if hv(row) else self.SOFT, row, border_radius=12)
+        sw = pygame.Rect(0, row.centery - 15, 54, 30)
+        if rtl: sw.x = row.x + 16
+        else: sw.right = row.right - 16
+        self.screen.rect(ACCENT if on else (200, 188, 175), sw, border_radius=15)
+        knob_x = (sw.x + 15 if on else sw.right - 15) if rtl else (sw.right - 15 if on else sw.x + 15)
+        self.screen.circle((255, 255, 255), (knob_x, sw.centery), 11)
+        ta, tb = (sw.right + 14, row.right - 18) if rtl else (row.x + 18, sw.x - 14)
+
+        def put(s, yy):
+            self.screen.blit(s, ((tb - s.get_width() / SS) if rtl else ta, yy))
+        put(self.f_small.render(self.shape(L("pp_on")), True, TEXT_DARK), row.y + 9)
+        put(self._clip_text(L("pp_on_d"), self.f_tiny, tb - ta, MUTED), row.y + 38)
+        note = L("pp_on_note") if on else L("pp_off_note")
+        put(self._clip_text(note, self.f_tiny, X1 - X0, TEXT_DARK if not on else MUTED), Y + 160)
+        self.screen.line((228, 217, 203), (X0 + 6, Y + 200), (X1 - 6, Y + 200), 1.5)
+        self.pp_switch = row
+        hot.append(row)
+
+    def _pp_buttons(self, X0, X1, Y, rtl, hv, soft, hot):
+        """The panel in the game: start, one move, move a tile."""
+        L = self.L; SS = self.SS; OFF = (170, 158, 146)
         # the big button - on a lost game it starts a new one, flown
         can = self.board.can_move()
         task_ok = self.task_possible()
@@ -4911,6 +5158,14 @@ class Game:
             if ok:
                 hot.append(b)
 
+    def _pp_rest(self, card, X0, X1, Y, rows, rtl, hv, soft, hot, put, centre, fit, MUTED, OFF, pilot_on):
+        """The pilot's settings: thinking, pace, the corner, the best. When
+        the pilot is off they are there, greyed - nothing in them works."""
+        L = self.L; c = self.cfg; SS = self.SS; SOFT = self.SOFT
+        if not pilot_on:
+            hv = lambda r: False
+            soft = lambda r: SOFT
+        top = Y + 200
         self.pp_modes, self.pp_cells = [], []
         if self._pp_small():
             # a bigger board: what is different there, instead of the choices
@@ -5007,8 +5262,12 @@ class Game:
         # counted in the best?
         on = c.get("pilot_in_best", False)
         self.pp_in_best = self._pref_checkbox(Y + rows["best"], L("ps_in_best_d"), on, rtl, x=X0, w=X1 - X0)
-        hot.append(self.pp_in_best)
-        self._set_hand(any(hv(r) for r in hot))
+        if pilot_on:
+            hot.append(self.pp_in_best)
+        else:
+            # greyed: the card's own colour, most of the way over all of it
+            veil = pygame.Rect(card.x + 4, top, card.w - 8, card.bottom - 6 - top)
+            self._with_alpha(veil, 0.72, lambda: self.screen.rect((251, 248, 241), veil, border_radius=12))
 
     def _pp_cell(self, i):
         c = self.cfg
@@ -5044,7 +5303,7 @@ class Game:
         if e.type == pygame.KEYDOWN:
             if e.key == pygame.K_ESCAPE:
                 self._leave_pilot_panel(self._pilot_back)
-            elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and not self._pp_settings():
                 self._pp_go("auto")
             return
         if e.type != pygame.MOUSEBUTTONDOWN or e.button != 1:
@@ -5052,6 +5311,17 @@ class Game:
         pos = e.pos
         if not self._pilot_panel_rect().collidepoint(pos) or self.pp_close.collidepoint(pos):
             self._leave_pilot_panel(self._pilot_back); return
+        if self._pp_settings():
+            if getattr(self, "pp_switch", None) is not None and self.pp_switch.collidepoint(pos):
+                on = not self.cfg.get("pilot_on", True)
+                self.cfg["pilot_on"] = on
+                save_config(self.cfg)
+                if not on:                         # off: whatever flies lands
+                    self.pilot.stop(None)
+                    self._link_close()
+                return
+            if not self.cfg.get("pilot_on", True):
+                return
         for key, (r, ok) in self.pp_actions.items():
             if r.collidepoint(pos):
                 if ok:
@@ -5573,7 +5843,7 @@ class Game:
 
     def _busy(self):
         """Should the loop run at frame rate (the pilot flying counts too)?"""
-        return self._moving() or self.pilot.running
+        return self._moving() or self.pilot.running or self._link_flying
 
     def frame(self, dt):
         """One frame: input already handled; advance, think, draw."""
@@ -5595,6 +5865,7 @@ class Game:
         self._tick_tip()
         t_.append(pc())
         self._pilot_step()
+        self._link_step()
         t_.append(pc())
         if getattr(self, "update_status", "") == "apply":
             self._apply_update()
@@ -5691,6 +5962,15 @@ class Game:
 
     _force_draw = True
     _coach_behind = False
+    # the pilot's own window (pilotlink): the game hands it each settled
+    # board (a number for each), it answers with a move for that number
+    plink = None
+    _link_flying = False
+    _link_move = None          # (number, direction) - its answer, made at the pace
+    _link_seq = 0
+    _link_sig = None           # what the last board it was told looked like
+    _link_cfg_sent = None
+    _link_ready_at = 0.0
     _hitchy_runs = 0
     _last_sig = None
     _last_draw = 0.0
@@ -5743,6 +6023,7 @@ class Game:
             self.shutdown()
 
     def shutdown(self):
+        self._link_close()                 # the pilot's window goes with the game
         self.hotkeys.restore()
         self._finish_now()
         save_game_state(self._game_state())

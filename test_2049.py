@@ -29,6 +29,9 @@ sys.path.insert(0, _HERE)
 spec_ = importlib.util.spec_from_file_location("game2049", _GAME_PY)
 g = importlib.util.module_from_spec(spec_)
 spec_.loader.exec_module(g)
+# no pilot window in the tests: the plane opens the panel in the game (a test
+# that wants the window puts a stand-in for it)
+g.pilotlink.find_exe = lambda *a: None
 import brain2049 as B  # noqa: E402
 
 _TMP = tempfile.mkdtemp(prefix="2049_tests_")
@@ -2011,6 +2014,123 @@ class TestGameFlow(unittest.TestCase):
             self.assertFalse(gm.pilot.running)
         finally:
             gm.pilot.stop(None)
+            gm.cfg.update(saved)
+            gm._cfg_dirty = True; gm._flush_saves(force=True)
+            gm.state = "game"; gm.toast = None; gm.new_game(); self.settle()
+
+    def test_the_pilot_window_flies_the_game_over_its_link(self):
+        """The plane opens the pilot's own window (here a stand-in that
+        records what the game tells it): the game hands it each settled
+        board, makes its move at the pace, takes the wheel back on an arrow,
+        keeps its settings, and the settings' switch takes it all away."""
+        gm = self.game
+        saved = {k: gm.cfg.get(k) for k in ("pilot_pace", "pilot_mode", "pilot_corner", "pilot_chain",
+                                            "sound", "grid_size", "pilot_on")}
+        press = lambda p: self.press(pygame.MOUSEBUTTONDOWN, p)
+        draw = lambda: (setattr(gm, "_force_draw", True), gm.frame(1 / 60))
+
+        class Fake:
+            def __init__(self):
+                self.sent, self.inbox, self.closed = [], [], False
+            def poll(self):
+                out, self.inbox = self.inbox, []
+                return out
+            @property
+            def alive(self):
+                return not self.closed
+            def send(self, line):
+                self.sent.append(line)
+            def close(self, wait=0):
+                self.closed = True
+        fake = Fake()
+        find, make = g.pilotlink.find_exe, g.pilotlink.PilotLink
+        g.pilotlink.find_exe = lambda *a: "2049 Pilot.exe"
+        g.pilotlink.PilotLink = lambda *a, **k: fake
+        try:
+            gm.cfg.update(sound=False, pilot_pace="fast", grid_size=4, pilot_on=True,
+                          pilot_mode="auto", pilot_corner="bottom_right", pilot_chain="any")
+            gm.new_game(); self.settle(); draw()
+            press(gm.pilot_box.center)                         # the plane: its window, no panel
+            self.assertIs(gm.plink, fake)
+            self.assertEqual(gm.state, "game")
+            gm.frame(1 / 60)
+            self.assertIn("cfg mode=auto corner=bottom_right chain=any pace=fast", fake.sent)
+            last = [l.split() for l in fake.sent if l.startswith("board ")][-1]
+            self.assertEqual((last[1], last[-1]), (str(gm._link_seq), "play"))
+            self.assertEqual(len(last[2].split(",")), 16)
+            press(gm.pilot_box.center)                         # again: its window comes back
+            self.assertEqual(fake.sent[-1], "show")
+            # it flies: its move for this board is made; one for an old board is not
+            self.set_board([[0, 0, 0, 2], [0, 0, 0, 0], [0, 0, 0, 4], [0, 0, 0, 0]])
+            gm.frame(1 / 60)
+            seq, moves = gm._link_seq, gm._move_no
+            fake.inbox += [["flying", "1"], ["move", str(seq), "left"]]
+            self.fly(lambda: gm._move_no > moves, secs=3)
+            self.assertEqual(gm._move_no, moves + 1)
+            self.assertTrue(gm.pilot_used_this_game)
+            self.assertGreater(gm._link_seq, seq)              # the new board went to it
+            moves = gm._move_no
+            fake.inbox.append(["move", str(seq), "right"])
+            for _ in range(15):
+                gm.frame(1 / 60)
+            self.assertEqual(gm._move_no, moves)
+            # an arrow takes the wheel: it is told to stop, and it is not a move
+            self.assertTrue(gm._link_flying)
+            n = len(fake.sent)
+            self.key(pygame.K_RIGHT)
+            self.assertIn("stop", fake.sent[n:])
+            self.assertFalse(gm._link_flying)
+            self.assertEqual(gm._move_no, moves)
+            # its settings come here (and are not echoed back); the game's go there
+            fake.inbox.append(["cfg", "mode=thorough", "corner=any", "chain=any", "pace=calm"])
+            n = len(fake.sent); gm.frame(1 / 60)
+            self.assertEqual((gm.cfg["pilot_mode"], gm.cfg["pilot_corner"], gm.cfg["pilot_pace"]),
+                             ("thorough", "any", "calm"))
+            self.assertFalse(any(l.startswith("cfg") for l in fake.sent[n:]))
+            gm.cfg["pilot_pace"] = "normal"; gm.frame(1 / 60)
+            self.assertTrue(any(l.startswith("cfg ") and "pace=normal" in l for l in fake.sent[n:]))
+            # "move a tile" opens the game's task window; meanwhile the board is "away"
+            fake.inbox.append(["task"]); gm.frame(1 / 60)
+            self.assertEqual(gm.state, "pilot_task")
+            gm.frame(1 / 60)
+            self.assertEqual([l for l in fake.sent if l.startswith("board ")][-1].split()[-1], "away")
+            self.key(pygame.K_ESCAPE); self.assertEqual(gm.state, "game")
+            # a lost game: "new game" from its window starts one
+            self.set_board([[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 8]])
+            gm.frame(1 / 60)
+            self.assertEqual([l for l in fake.sent if l.startswith("board ")][-1].split()[-1], "over")
+            fake.inbox.append(["newgame"]); gm.frame(1 / 60)
+            self.assertTrue(gm.board.can_move())
+            # a bigger board: the plane opens the panel in the game
+            gm.cfg["grid_size"] = 5; gm.new_game(); self.settle(); draw()
+            press(gm.pilot_box.center)
+            self.assertEqual(gm.state, "pilot")
+            self.key(pygame.K_ESCAPE)
+            gm.cfg["grid_size"] = 4; gm.new_game(); self.settle()
+            # the settings: the switch on top; off closes its window, greys the
+            # rest and takes the plane off the game screen
+            gm.enter_pilot_panel("settings"); draw()
+            self.assertEqual(gm.pp_actions, {})
+            press(gm.pp_switch.center)
+            self.assertFalse(gm.cfg["pilot_on"])
+            self.assertTrue(fake.closed)
+            self.assertIsNone(gm.plink)
+            draw()
+            mode = gm.cfg["pilot_mode"]
+            press(dict(gm.pp_modes)["fast"].center)
+            self.assertEqual(gm.cfg["pilot_mode"], mode)        # greyed: nothing there works
+            self.key(pygame.K_ESCAPE)
+            self.assertEqual(gm.state, "settings")
+            gm.state = "game"; draw()
+            self.assertEqual(gm.pilot_box.w, 0)
+            gm.enter_pilot_panel("settings"); draw()
+            press(gm.pp_switch.center)
+            self.assertTrue(gm.cfg["pilot_on"])
+            gm.state = "game"; draw()
+            self.assertGreater(gm.pilot_box.w, 0)
+        finally:
+            g.pilotlink.find_exe, g.pilotlink.PilotLink = find, make
+            gm._link_close()
             gm.cfg.update(saved)
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.state = "game"; gm.toast = None; gm.new_game(); self.settle()
