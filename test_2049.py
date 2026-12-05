@@ -1206,6 +1206,23 @@ class TestGameFlow(unittest.TestCase):
         gm._board_changed("resync")
         self.settle()
 
+    def test_one_score_float_at_a_time(self):
+        """Fast moves (the pilot) piled their "+N" floats over the score's
+        label: a gain right after the last joins it, a later one replaces it."""
+        gm = self.game
+        self.set_board([[2, 2, 2, 2], [2, 2, 2, 2], [0, 0, 0, 0], [0, 0, 0, 0]])
+        gm._score_pops = []
+        gm.handle_move("left"); gm._finish_now()
+        gm.handle_move("left"); gm._finish_now()
+        self.assertEqual(len(gm._score_pops), 1)
+        self.assertEqual(gm._score_pops[0][0], 16 + 16)          # both moves, one number
+        gm._score_pops = [(5, time.monotonic() - 1.0)]            # an old one, still fading
+        gm.handle_move("up"); gm._finish_now()
+        self.assertEqual(len(gm._score_pops), 1)
+        self.assertGreaterEqual(gm._score_pops[0][0], 16)        # the new gain alone
+        self.assertNotEqual(gm._score_pops[0][0], 5)
+        self.settle()
+
     def test_settings_screen_layout_and_rows(self):
         gm = self.game
         saved = gm.cfg["language"], gm.state, getattr(gm, "update_status", None)

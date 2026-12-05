@@ -2484,7 +2484,14 @@ class Game:
         self.update_highscore()
         gain = sum(e[2] for e in merges if len(e) > 2)
         if gain:
-            self._score_pops.append((gain, time.monotonic()))
+            # one "+N" at a time: fast moves (the pilot) piled them up over
+            # the box's label. A gain soon after the last one joins it.
+            now = time.monotonic()
+            last = self._score_pops[-1] if self._score_pops else None
+            if last and now - last[1] < self.SCORE_POP_JOIN:
+                self._score_pops[-1] = (last[0] + gain, last[1])
+            else:
+                self._score_pops = [(gain, now)]
         if merged_any:
             # pitch rises with the value created -> chained merges = rising scale
             self.play_merge(highest_merge)
@@ -3295,6 +3302,8 @@ class Game:
             self.pop_tiles[pos] -= dt/0.14
             if self.pop_tiles[pos] <= 0: done.append(pos)
         for p in done: del self.pop_tiles[p]
+
+    SCORE_POP_JOIN = 0.25     # s: a gain this soon after the last joins its "+N"
 
     def _score_box(self, label, value, x, y, pops=False):
         w, h = 118, 56
