@@ -2185,6 +2185,24 @@ class TestGameFlow(unittest.TestCase):
             for _ in range(15):
                 gm.frame(1 / 60)
             self.assertEqual(gm._move_no, moves)
+            # "one move": its three lines come together - the move is still made, then it lands
+            fake.inbox += [["flying", "0", "stopped"]]; gm.frame(1 / 60)
+            self.assertFalse(gm._link_flying)
+            moves, seq = gm._move_no, gm._link_seq
+            fake.inbox += [["flying", "1"], ["move", str(seq), "up"], ["flying", "0", "done"]]
+            self.fly(lambda: gm._move_no > moves, secs=3)
+            self.assertEqual(gm._move_no, moves + 1)
+            for _ in range(30):
+                gm.frame(1 / 60)
+            self.assertFalse(gm._link_flying)
+            self.assertFalse(gm._link_landing)
+            # stopped by the player with a move on the way: that move is not made
+            moves, seq = gm._move_no, gm._link_seq
+            fake.inbox += [["flying", "1"], ["move", str(seq), "down"], ["flying", "0", "player"]]
+            for _ in range(15):
+                gm.frame(1 / 60)
+            self.assertEqual(gm._move_no, moves)
+            fake.inbox += [["flying", "1"]]; gm.frame(1 / 60)
             # an arrow takes the wheel: it is told to stop, and it is not a move
             self.assertTrue(gm._link_flying)
             n = len(fake.sent)

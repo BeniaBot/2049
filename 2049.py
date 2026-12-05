@@ -4584,7 +4584,7 @@ class Game:
 
     def _link_close(self):
         lk, self.plink = self.plink, None
-        self._link_flying = False
+        self._link_flying = self._link_landing = False
         self._link_move = None
         if lk is not None:
             lk.close()
@@ -4627,7 +4627,7 @@ class Game:
         it may be flying while someone watches)."""
         if self.plink is not None:
             self.plink.send("stop")
-        self._link_flying = False
+        self._link_flying = self._link_landing = False
         self._link_move = None
         self._drag_from = None
 
@@ -4642,7 +4642,13 @@ class Game:
                 self._link_move = (seq, m[2])
         elif k == "flying":
             on = len(m) > 1 and m[1] == "1"
-            self._link_flying, self._link_move = on, None
+            if not on and len(m) > 2 and m[2] == "done" and self._link_flying and self._link_move is not None:
+                # "one move": its move came a moment before this - it is made
+                # at the pace, and only then does the pilot land
+                self._link_landing = True
+                self._force_draw = True
+                return
+            self._link_flying, self._link_move, self._link_landing = on, None, False
             if on:
                 self._drag_from = None
                 if self.state == "game" and self.won and not self.keep_going:
@@ -4658,7 +4664,7 @@ class Game:
             if self.state == "game":
                 self.new_game()
         elif k == "bye":
-            self._link_flying = False
+            self._link_flying = self._link_landing = False
         elif k == "ready":
             # a test with no mouse (the weak computer): with TWENTY49_PILOT_FLY
             # the game opens it by itself, and it flies once it has the board
@@ -4679,7 +4685,7 @@ class Game:
             self._link_msg(m)
         if not lk.alive:
             self.plink = None
-            self._link_flying = False
+            self._link_flying = self._link_landing = False
             self._link_move = None
             return
         cl = self._link_cfg_line()
@@ -4699,6 +4705,9 @@ class Game:
             self._link_fly_asked = False
             lk.send("fly")
         if not self._link_flying:
+            return
+        if self._link_landing and self._link_move is None and not self.animating:
+            self._link_flying = self._link_landing = False      # "one move" made: landed
             return
         now = time.monotonic()
         if self.animating:
@@ -6132,6 +6141,7 @@ class Game:
     # board (a number for each), it answers with a move for that number
     plink = None
     _link_flying = False
+    _link_landing = False      # "one move": its move still to make, then it lands
     _link_move = None          # (number, direction) - its answer, made at the pace
     _link_seq = 0
     _link_sig = None           # what the last board it was told looked like
