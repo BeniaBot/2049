@@ -48,7 +48,8 @@ def puzzle_id(p):
     """A puzzle's id comes from what it is, so a new set never inherits the
     'solved' marks of the old one (the game drops ids it does not know)."""
     h = 2166136261
-    for ch in json.dumps([p["board"], p["target"], p["moves"], p["spawn"]]).encode():
+    key = [p["board"], p["target"], p["moves"], p["spawn"]] + (["sure"] if p.get("sure") else [])
+    for ch in json.dumps(key).encode():
         h = ((h ^ ch) * 16777619) & 0xFFFFFFFF
     return h & 0x7FFFFFFF
 
@@ -90,6 +91,64 @@ def solutions(b, n, target, moves, seed=0):
         key = p[:-1] + (("h" if p[-1] in (B.LEFT, B.RIGHT) else "v"),)
         lines.setdefault(key, p)
     return list(lines.values())
+
+
+def sure_moves(b, n, target, k):
+    """A 'sure' puzzle: the tiles fall at random, as in the real game, and
+    the answer must work against every one of them. -> the first moves that
+    make `target` within k moves whatever falls after each move (a 2 or a 4,
+    on any empty cell). = Game._pz_sure_moves and pzSure (index.html)."""
+    out = []
+    for d in B.DIRS:
+        nb, _ = B.move(b, n, d)
+        if nb is b:
+            continue
+        if max(nb) >= target:
+            out.append(d); continue
+        if k <= 1:
+            continue
+        empty = [i for i, v in enumerate(nb) if v == 0]
+        if empty and all(sure_moves(nb[:i] + (r,) + nb[i + 1:], n, target, k - 1)
+                         for i in empty for r in (1, 2)):
+            out.append(d)
+    return out
+
+
+def lucky_moves(b, n, target, k):
+    """First moves that CAN make the target within k with the right tiles."""
+    def can(b, k):
+        if k == 0:
+            return False
+        for d in B.DIRS:
+            nb, _ = B.move(b, n, d)
+            if nb is b:
+                continue
+            if max(nb) >= target:
+                return True
+            empty = [i for i, v in enumerate(nb) if v == 0]
+            if any(can(nb[:i] + (r,) + nb[i + 1:], k - 1) for i in empty for r in (1, 2)):
+                return True
+        return False
+    out = []
+    for d in B.DIRS:
+        nb, _ = B.move(b, n, d)
+        if nb is b:
+            continue
+        empty = [i for i, v in enumerate(nb) if v == 0]
+        if max(nb) >= target or any(can(nb[:i] + (r,) + nb[i + 1:], k - 1)
+                                    for i in empty for r in (1, 2)):
+            out.append(d)
+    return out
+
+
+def sure_puzzle(b, n, target, kmax=3):
+    """(k, the one first move) if b is a 'sure' puzzle: exactly one first
+    move is sure within k, and nothing is sure sooner. Else None."""
+    for k in range(1, kmax + 1):
+        ws = sure_moves(b, n, target, k)
+        if ws:
+            return (k, ws[0]) if len(ws) == 1 and k >= 2 else None
+    return None
 
 
 def shortest(b, n, target, limit, seed=0):
@@ -243,6 +302,59 @@ def collect(seed, out, games):
                     break                     # one puzzle from a game: never two alike
 
 
+def collect_sure(seed, out, games):
+    """A worker for 'sure' puzzles: from human-like games, boards where one
+    first move is sure against any tile - and kept only if another move is
+    a trap: it could work, but only with lucky tiles (or it is the biggest
+    merge on the board)."""
+    rng = random.Random(seed)
+    n = 4
+    perms = _perms(n)
+    kept = []
+    with open(out, "w", encoding="utf-8") as f:
+        for _ in range(games):
+            for b in candidates(rng, n):
+                if rng.random() > 0.15:
+                    continue
+                if not 1 <= b.count(0) <= 6:
+                    continue
+                mx = max(b)
+                found = None
+                for target in (mx + 1, mx + 2):
+                    if target - mx == 2 and mx < 5:
+                        continue
+                    sp = sure_puzzle(b, n, target)
+                    if sp:
+                        found = (target,) + sp
+                        break
+                if not found or any(looks_like(b, o, perms) for o in kept):
+                    continue
+                target, k, first = found
+                legal = [d for d in B.DIRS if B.move(b, n, d)[0] is not b]
+                greedy = max(legal, key=lambda d: B.move(b, n, d)[1])
+                traps = [d for d in lucky_moves(b, n, target, k) if d != first]
+                q = (2 if first != greedy else 0) + len(traps)
+                if q < 2:
+                    continue
+                kept.append(b)
+                f.write(json.dumps({"b": b, "target": target, "k": k, "seed": 0, "sure": True,
+                                    "sol": [first], "q": q}) + "\n")
+                f.flush()
+                break                         # one puzzle from a game
+
+
+# made by hand (and checked here like the rest): a sure puzzle sent in by a player
+HAND = [{"board": [1024, 512, 64, 32, 16, 0, 512, 256, 8, 32, 16, 256, 2, 4, 8, 4], "target": 2048}]
+SURE_PLAN = {2: 4, 3: 4}            # moves -> how many sure puzzles (the hand-made ones on top)
+
+
+def level_of(p):
+    """easy / mid / hard: by the moves, and a sure puzzle (random tiles) one step up."""
+    if p.get("sure"):
+        return "mid" if p["moves"] <= 2 else "hard"
+    return "easy" if p["moves"] <= 3 else "mid" if p["moves"] == 4 else "hard"
+
+
 def merge(files, show=False, seed=2049):
     """The best of every worker's finds, no two alike, cut to PLAN."""
     n = 4
@@ -253,6 +365,8 @@ def merge(files, show=False, seed=2049):
             pool += [json.loads(l) for l in f if l.strip()]
     for p in pool:
         p["b"] = tuple(p["b"])
+    spool = [p for p in pool if p.get("sure")]
+    pool = [p for p in pool if not p.get("sure")]
     pool.sort(key=lambda p: -p["q"])
     want = {(k, s): c for k, c0, c1 in PLAN for s, c in ((0, c0), (1, c1))}
     got = {key: [] for key in want}
@@ -276,6 +390,24 @@ def merge(files, show=False, seed=2049):
         ways[way] = ways.get(way, 0) + 1
         kept.append(p)
         got[key].append(p)
+    # sure puzzles: the hand-made ones, then the best found, after all the rest
+    # (so adding them leaves the other puzzles as they were)
+    sure = []
+    for h in HAND:
+        b = tuple(v.bit_length() - 1 if v else 0 for v in h["board"])
+        sp = sure_puzzle(b, n, h["target"].bit_length() - 1)
+        assert sp, "a hand-made puzzle that is not a sure puzzle: %r" % h
+        sure.append({"b": b, "target": h["target"].bit_length() - 1, "k": sp[0], "seed": 0,
+                     "sure": True, "sol": [sp[1]], "q": 9})
+    spool.sort(key=lambda p: -p["q"])
+    count = {}
+    for p in spool:
+        if count.get(p["k"], 0) >= SURE_PLAN.get(p["k"], 0):
+            continue
+        if any(looks_like(p["b"], o["b"], perms) for o in kept + sure):
+            continue
+        count[p["k"]] = count.get(p["k"], 0) + 1
+        sure.append(p)
     puzzles = []
     for k, c0, c1 in PLAN:
         quiet, tiles = list(got[(k, 0)]), list(got[(k, 1)])
@@ -292,13 +424,41 @@ def merge(files, show=False, seed=2049):
                             "target": 1 << p["target"], "moves": p["k"],
                             "solution": [B.DIR_NAMES[d] for d in p["sol"]],
                             "spawn": p["seed"], "q": round(p["q"], 1)})
+    for p in sure:
+        puzzles.append({"n": n, "board": [1 << v if v else 0 for v in p["b"]],
+                        "target": 1 << p["target"], "moves": p["k"],
+                        "solution": [B.DIR_NAMES[d] for d in p["sol"]],
+                        "spawn": 0, "sure": True, "q": round(p["q"], 1)})
+    # three levels; in each, every kind mixed (quiet, falling tiles, sure),
+    # never the same kind or the same shape of answer twice in a row if avoidable
+    rng = random.Random(seed)
+    names = {nm: d for d, nm in enumerate(B.DIR_NAMES)}
+    shape = lambda q: min(tuple(t[names[d]] for d in q["solution"]) for t in turns)
+    kind = lambda q: "sure" if q.get("sure") else "tiles" if q["spawn"] else "quiet"
+    ordered = []
+    for lv in ("easy", "mid", "hard"):
+        # each kind spread over the whole level (its i-th of m near i/m), shuffled
+        keyed = []
+        for kd in ("quiet", "tiles", "sure"):
+            same = [q for q in puzzles if level_of(q) == lv and kind(q) == kd]
+            rng.shuffle(same)
+            keyed += [((i + rng.uniform(0.15, 0.85)) / len(same), q) for i, q in enumerate(same)]
+        group = [q for _, q in sorted(keyed, key=lambda kq: kq[0])]
+        for i in range(1, len(group) - 1):     # the same answer twice in a row: swap the second on
+            if shape(group[i]) == shape(group[i - 1]):
+                group[i], group[i + 1] = group[i + 1], group[i]
+        for q in group:
+            q["level"] = lv
+        ordered += group
+    puzzles = ordered
     for p in puzzles:
         p["id"] = puzzle_id(p)
     print("pool:", len(pool), {"%d%s" % (k, "+" if s else ""): "%d/%d" % (len(v), want[(k, s)])
                                for (k, s), v in got.items()}, "-> puzzles", len(puzzles))
     if show:
         for i, p in enumerate(puzzles, 1):
-            print("#%d  %d moves -> %d  %s  %s  q=%s" % (i, p["moves"], p["target"],
+            print("#%d  %s  %d moves -> %d  %s  %s  q=%s" % (i, p["level"], p["moves"], p["target"],
+                                                        "sure" if p.get("sure") else
                                                         "with tiles" if p["spawn"] else "quiet",
                                                         p["solution"], p["q"]))
             for r in range(n):
@@ -308,7 +468,8 @@ def merge(files, show=False, seed=2049):
     data = json.dumps(puzzles, ensure_ascii=False)
     head = "2049 puzzles - generated by tools/make_puzzles.py (seed %d); do not edit by hand." % seed
     with open(os.path.join(ROOT, "puzzles2049.py"), "w", encoding="utf-8", newline="\n") as f:
-        f.write('# -*- coding: utf-8 -*-\n"""%s"""\nPUZZLES = %s\n' % (head, data))
+        # the JSON as is is Python too - with true / false as Python names
+        f.write('# -*- coding: utf-8 -*-\n"""%s"""\ntrue, false = True, False\nPUZZLES = %s\n' % (head, data))
     with open(os.path.join(ROOT, "puzzles2049.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write("/* %s */\nwindow.PUZZLES = %s;\n" % (head, data))
 
@@ -322,6 +483,9 @@ def main():
     if a and a[0] == "--worker":
         collect(int(a[1]), a[2], int(a[3]))
         return
+    if a and a[0] == "--sure-worker":
+        collect_sure(int(a[1]), a[2], int(a[3]))
+        return
     if a and a[0] == "--merge":
         merge([x for x in a[1:] if not x.startswith("--")], "--show" in a)
         return
@@ -331,8 +495,9 @@ def main():
     workers, games = opt("--workers", 10), opt("--games", 40)
     pool_dir = os.path.join(ROOT, "tools", "puzzle_pool")
     os.makedirs(pool_dir, exist_ok=True)
-    files = [os.path.join(pool_dir, "s%d_w%d.jsonl" % (seed, i)) for i in range(workers)]
-    procs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker",
+    sure = "--sure" in a                  # look for sure puzzles only (the rest stay as found)
+    files = [os.path.join(pool_dir, "%s%d_w%d.jsonl" % ("u" if sure else "s", seed, i)) for i in range(workers)]
+    procs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "--sure-worker" if sure else "--worker",
                                str(seed * 1000 + i), files[i], str(games)]) for i in range(workers)]
     for p in procs:
         p.wait()

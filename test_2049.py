@@ -1480,7 +1480,29 @@ class TestGameFlow(unittest.TestCase):
             gm.enter_puzzles()
             self.assertTrue(any(p["spawn"] for p in g.PUZZLES) and not all(p["spawn"] for p in g.PUZZLES))
             self.assertEqual(len({p["id"] for p in g.PUZZLES}), len(g.PUZZLES))
+            self.assertTrue(any(p.get("sure") for p in g.PUZZLES))
             for i, p in enumerate(g.PUZZLES):
+                self.assertEqual(p["level"], M.level_of(p))
+                self.assertEqual(gm._pz_level(p), p["level"])
+                if p.get("sure"):
+                    # one first move, sure against any tile, and nothing sure sooner;
+                    # then played with random tiles, by the live hint, it always wins
+                    r0 = tuple(v.bit_length() - 1 if v else 0 for v in p["board"])
+                    self.assertEqual(M.sure_puzzle(r0, 4, p["target"].bit_length() - 1),
+                                     (p["moves"], M.B.DIR_NAMES.index(p["solution"][0])))
+                    random.seed(1000 + i)
+                    for t in range(10):
+                        gm._load_puzzle(i)
+                        while not gm.puzzle["done"]:
+                            ds = gm._pz_sure_moves(gm.board.grid, p["target"], gm.puzzle["left"])
+                            self.assertTrue(ds, "puzzle %d: no sure move on the way" % (i + 1))
+                            if not gm.puzzle["path"]:
+                                self.assertEqual(ds, p["solution"][:1])
+                            gm._puzzle_hint()
+                            self.assertIn(g.DIR_ARROWS[ds[0]], gm.puzzle["hint"])
+                            gm.handle_move(ds[0]); gm._finish_now()
+                        self.assertEqual(gm.puzzle["done"], "won", "puzzle %d" % (i + 1))
+                    continue
                 runs = []
                 for _ in range(2 if p["spawn"] else 1):             # the second time: the same tiles
                     gm._load_puzzle(i)
@@ -1513,6 +1535,13 @@ class TestGameFlow(unittest.TestCase):
                 (r, c), v = d
                 want = list(ranks); want[r * 4 + c] = v.bit_length() - 1
                 self.assertEqual(tuple(want), nb)
+            # the game's sure moves = the generator's, on all kinds of boards
+            for grid, _ in cases[:150]:
+                ranks = tuple(v.bit_length() - 1 if v else 0 for row in grid for v in row)
+                t = max(ranks) + 1
+                for k in (1, 2):
+                    self.assertEqual(gm._pz_sure_moves(grid, 1 << t, k),
+                                     [M.B.DIR_NAMES[d] for d in M.sure_moves(ranks, 4, t, k)])
             # ... and = the site's
             node = shutil.which("node")
             if node:

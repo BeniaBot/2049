@@ -3455,7 +3455,9 @@ class Game:
         self.anim_tiles = anims; self.anim_time = 0.0; self.animating = True
         self.pending_merges = merges; self.pending_spawn = None
         p = PUZZLES[pz["i"]]
-        if p.get("spawn") and self.board.max_tile() < p["target"]:
+        if p.get("sure") and self.board.max_tile() < p["target"]:
+            self.pending_spawn = (None, False, None)        # a random tile, as in the game
+        elif p.get("spawn") and self.board.max_tile() < p["target"]:
             d = self._puzzle_drop(self.board.grid, p["spawn"])
             if d:
                 self.pending_spawn = (d[1], False, d[0])   # falls when the slide ends
@@ -3478,6 +3480,31 @@ class Game:
         i = empty[h % len(empty)]
         return (i // n, i % n), (4 if (h >> 24) % 10 == 0 else 2)
 
+    @staticmethod
+    def _pz_sure_moves(grid, target, k):
+        """A 'sure' puzzle: the moves that make `target` within k moves
+        whatever tile falls after each move (a 2 or a 4, on any empty cell)
+        (= sure_moves() in tools/make_puzzles.py and pzSure in index.html)."""
+        n = len(grid)
+        t = target.bit_length() - 1
+
+        def sure(b, k):
+            out = []
+            for d in brain.DIRS:
+                nb, _ = brain.move(b, n, d)
+                if nb is b:
+                    continue
+                if max(nb) >= t:
+                    out.append(d); continue
+                if k <= 1:
+                    continue
+                empty = [i for i, v in enumerate(nb) if v == 0]
+                if empty and all(sure(nb[:i] + (r,) + nb[i + 1:], k - 1) for i in empty for r in (1, 2)):
+                    out.append(d)
+            return out
+        return [brain.DIR_NAMES[d] for d in
+                sure(tuple(v.bit_length() - 1 if v else 0 for row in grid for v in row), k)]
+
     def _puzzle_check(self):
         pz = self.puzzle
         p = PUZZLES[pz["i"]]
@@ -3494,7 +3521,12 @@ class Game:
     def _puzzle_hint(self):
         """The next move of the one solution - if the moves so far are its start."""
         pz = self.puzzle
-        sol = PUZZLES[pz["i"]]["solution"]
+        p = PUZZLES[pz["i"]]
+        if p.get("sure"):           # the tiles are random: the sure move from here, worked out now
+            ds = self._pz_sure_moves(self.board.grid, p["target"], pz["left"]) if pz["left"] > 0 else []
+            pz["hint"] = self.L("hint_move").format(d=DIR_ARROWS[ds[0]]) if ds else self.L("hint_restart")
+            return
+        sol = p["solution"]
         k = len(pz["path"])
         if pz["path"] == sol[:k] and k < len(sol):
             pz["hint"] = self.L("hint_move").format(d=DIR_ARROWS[sol[k]])
