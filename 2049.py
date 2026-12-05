@@ -4507,8 +4507,8 @@ class Game:
         elif k == "bye":
             self._link_flying = False
         elif k == "ready":
-            # a test with no mouse (the weak computer): set TWENTY49_PILOT_FLY
-            # and click the plane - it flies once it has the board
+            # a test with no mouse (the weak computer): with TWENTY49_PILOT_FLY
+            # the game opens it by itself, and it flies once it has the board
             self._link_fly_asked = bool(os.environ.get("TWENTY49_PILOT_FLY"))
         self._force_draw = True
 
@@ -4517,6 +4517,10 @@ class Game:
         its move when the pace allows."""
         lk = self.plink
         if lk is None:
+            if (not self._link_env_opened and self.state == "game"
+                    and os.environ.get("TWENTY49_PILOT_FLY") and self.cfg.get("pilot_on", True)):
+                self._link_env_opened = True      # a test with no mouse: open it once, it flies
+                self.open_pilot()
             return
         for m in lk.poll():
             self._link_msg(m)
@@ -5980,6 +5984,7 @@ class Game:
     _link_cfg_sent = None
     _link_ready_at = 0.0
     _link_fly_asked = False    # TWENTY49_PILOT_FLY: fly as soon as it opens (tests without a mouse)
+    _link_env_opened = False   # ... and the game opened it by itself, once
     _hitchy_runs = 0
     _last_sig = None
     _last_draw = 0.0
