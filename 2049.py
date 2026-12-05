@@ -244,7 +244,8 @@ STRINGS = {
         "pp_new":"משחק חדש עם הטייס",
         "pp_small":"בלוח {n} הטייס חלש יותר, ובוחר לבד איך לחשוב ואיפה לבנות. העברת אריח - רק בלוח 4×4.",
         "pp_hint_fast":"מחשבה קצרה וזריזה", "pp_hint_balanced":"חכמה ועדיין זריזה",
-        "pp_hint_thorough":"הכי חזקה, וחושבת הכי הרבה", "pp_hint_auto":"מעמיקה רק כשההחלטה קשה - המומלצת",
+        "pp_hint_thorough":"הכי חזקה, וחושבת הכי הרבה", "pp_hint_auto":"הכי חזקה: חושבת לעומק, ועוד יותר כשההחלטה קשה",
+        "pp_hint_gentle":"חושבת פחות - למחשב חלש",
         "pilot_tip":"טייס - משחק במקומך", "pilot_tip_stop":"עצור את הטייס",
         "pilot_pace_tip":"קצב: {p} · לחיצה מחליפה",
         "pp_corner":"פינה לאריח הגדול", "pp_c_any":"כל פינה",
@@ -263,7 +264,7 @@ STRINGS = {
         "task_stuck":"לא הצלחתי להתקדם לשם - ההגה אצלך", "task_lost":"האריח השתנה בדרך - אפשר לנסות שוב",
         "task_error":"משהו השתבש - ההגה אצלך", "pilot_stopped":"הטייס עצר אחרי {n} מהלכים",
         "ps_mode":"חשיבה",
-        "ps_fast":"קלה", "ps_balanced":"מאוזנת", "ps_thorough":"עמוקה", "ps_auto":"אוטומטית",
+        "ps_fast":"קלה", "ps_balanced":"מאוזנת", "ps_thorough":"עמוקה", "ps_auto":"אוטומטית", "ps_gentle":"עדינה",
         "ps_pace":"קצב",
         "ps_calm":"רגוע", "ps_normal":"רגיל", "ps_quick":"מהיר",
         "ps_in_best_d":"לספור בשיא גם משחקים של הטייס",
@@ -508,7 +509,8 @@ STRINGS = {
         "pp_new":"New game with the pilot",
         "pp_small":"On a {n} board the pilot is weaker, and picks how to think and where to build by itself. Moving a tile: 4×4 only.",
         "pp_hint_fast":"A short, quick think", "pp_hint_balanced":"Smart and still quick",
-        "pp_hint_thorough":"The strongest, and thinks the most", "pp_hint_auto":"Goes deep only when it's hard - recommended",
+        "pp_hint_thorough":"The strongest, and thinks the most", "pp_hint_auto":"The strongest: thinks deep, deeper when it's hard",
+        "pp_hint_gentle":"Thinks less - for a weak computer",
         "pilot_tip":"Pilot - plays for you", "pilot_tip_stop":"Stop the pilot",
         "pilot_pace_tip":"Pace: {p} · click to change",
         "pp_corner":"Corner for the biggest tile", "pp_c_any":"Any corner",
@@ -527,7 +529,7 @@ STRINGS = {
         "task_stuck":"Could not get there - your turn", "task_lost":"The tile changed on the way - try again",
         "task_error":"Something went wrong - your turn", "pilot_stopped":"The pilot stopped after {n} moves",
         "ps_mode":"Thinking",
-        "ps_fast":"Light", "ps_balanced":"Balanced", "ps_thorough":"Deep", "ps_auto":"Auto",
+        "ps_fast":"Light", "ps_balanced":"Balanced", "ps_thorough":"Deep", "ps_auto":"Auto", "ps_gentle":"Gentle",
         "ps_pace":"Pace",
         "ps_calm":"Calm", "ps_normal":"Normal", "ps_quick":"Fast",
         "ps_in_best_d":"Count the pilot's games in your best",
@@ -994,6 +996,9 @@ def _sanitize_config(cfg):
     pick("language", lambda v: v in STRINGS)
     pick("difficulty", lambda v: v in DIFFICULTY_EVIL_P)
     pick("render_quality", lambda v: v in RENDER_QUALITIES and not isinstance(v, bool))
+    if isinstance(cfg.get("pilot_mode"), str):        # four modes before, two now
+        cfg["pilot_mode"] = pilotmod.OLD_MODES.get(cfg["pilot_mode"], cfg["pilot_mode"])
+    pick("pilot_mode", lambda v: v in pilotmod.MODES)
     ids = {p["id"] for p in PUZZLES}
     ps = cfg.get("puzzles_solved")
     cfg["puzzles_solved"] = sorted({i for i in ps if i in ids}) if isinstance(ps, list) else []
@@ -4608,6 +4613,8 @@ class Game:
         changed = False
         for w in words:
             k, _, v = w.partition("=")
+            if k == "mode":
+                v = pilotmod.OLD_MODES.get(v, v)         # a pilot from before: its four modes
             if k in known and v in known[k][1] and self.cfg.get(known[k][0]) != v:
                 self.cfg[known[k][0]] = v
                 changed = True
@@ -5080,7 +5087,7 @@ class Game:
 
     # ---- the pilot's panel: start it and set it up, in one card over the
     #      game (modeled on the standalone pilot - one look, no sub-screens)
-    PP_MODES = ("auto", "fast", "balanced", "thorough")
+    PP_MODES = pilotmod.MODES
     PP_PACES = ("calm", "normal", "fast")
     PP_H = 596              # the card on a 4x4 board; its top is the same on
                             # every board, so the big button never moves (the
@@ -5333,13 +5340,14 @@ class Game:
                 put(self.f_tiny.render(self.shape(ln), True, TEXT_DARK), note.y + 9 + 20 * k,
                     X0 + 14, X1 - 14)
         else:
-            # thinking: four choices, and one line on the chosen one (or on the
+            # thinking: the choices, and one line on the chosen one (or on the
             # one under the mouse - what a click would pick)
             mode = c.get("pilot_mode", "auto")
             put(self.f_tiny.render(self.shape(L("ps_mode")), True, MUTED), Y + 220)
-            bw = (X1 - X0 - 3 * 8) / 4
+            nm = len(self.PP_MODES)
+            bw = (X1 - X0 - (nm - 1) * 8) / nm
             mf = self.f_small if all(self.f_small.size(L("ps_" + m))[0] / SS <= bw - 10
-                                     for m in self.PP_MODES) else self.f_tiny     # one size for all four
+                                     for m in self.PP_MODES) else self.f_tiny     # one size for all
             shown = mode
             for i, m in enumerate(self.PP_MODES):
                 x = (X1 - bw - i * (bw + 8)) if rtl else (X0 + i * (bw + 8))

@@ -10,7 +10,7 @@ instead - weaker, and slower, which the thread hides.
 
 A slow computer is handled quietly: when a move takes clearly longer
 than the slide that shows it, the pilot thinks one level lighter from
-then on. Nothing is shown or measured for the player.
+then on - in "auto" never below thorough. Nothing is shown or measured for the player.
 """
 import os
 import threading
@@ -23,7 +23,10 @@ try:
 except Exception:            # the game runs without it - only weaker
     _eng = None
 
-MODES = ("fast", "balanced", "thorough", "auto")
+# the two the player picks from: "auto" (thorough at least, deep when the
+# choice is close - the strongest) and "gentle" (for a weak computer)
+MODES = ("auto", "gentle")
+OLD_MODES = {"thorough": "auto", "balanced": "gentle", "fast": "gentle"}   # settings from before
 CORNERS = ("any", "top_left", "top_right", "bottom_left", "bottom_right")
 CHAINS = ("any", "column", "row")
 # seconds from the end of one slide to the next move
@@ -32,7 +35,7 @@ PACES = {"calm": 0.45, "normal": 0.18, "fast": 0.0}
 # a move that takes longer than this, three times running, makes the
 # pilot think one level lighter (the slide itself is 0.11 s)
 SLOW_SECS = 0.25
-_LIGHTER = {"auto": "balanced", "thorough": "balanced", "balanced": "fast", "fast": "fast"}
+_LIGHTER = {"auto": "thorough", "thorough": "balanced", "gentle": "fast", "balanced": "fast", "fast": "fast"}
 
 # The engine searches the four first moves in parallel - four busy threads.
 # On one or two cores they crowded the window out: measured on a one-core

@@ -29,7 +29,7 @@ import os
 import sys
 from collections import namedtuple
 
-MODES = {"fast": 0, "balanced": 1, "thorough": 2, "auto": 3}
+MODES = {"fast": 0, "balanced": 1, "thorough": 2, "auto": 3, "gentle": 4}
 CORNERS = {"any": -1, "top_left": 0, "top_right": 1, "bottom_left": 2, "bottom_right": 3}
 CHAINS = {"free": 0, "column": 1, "row": 2, "any": 3, "auto": 3}  # where the second-biggest tile sits next to the corner; "any" = keep the side the board already has
 LEVELS = ("fast", "balanced", "thorough", "deep")
@@ -176,7 +176,9 @@ def _mode(mode):
 def best(grid, mode="auto", corner="bottom_right", chain="any", guard=None, relocate=None, threads=0, **tune):
     """Best move for this grid, or None when no move is legal.
 
-    mode:   "fast" / "balanced" / "thorough" / "auto" (or 0..3). "auto" picks the level per move.
+    mode:   "fast" / "balanced" / "thorough" / "auto" / "gentle" (or 0..4). "auto" picks the level per
+            move: thorough at least, deep when the choice is close - the strongest. "gentle" (weak
+            computers): fast up to thorough, only when needed.
     corner: where the biggest tile should live - a CORNERS name or 0..3; "any" (-1) = any corner.
             Keeping the biggest tile in *a* corner is always part of the play; a named corner is
             a preference on top of it.

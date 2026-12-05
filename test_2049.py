@@ -1059,6 +1059,19 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(cfg["active_profile"], 0)
         self.assertEqual(cfg["profiles"][0]["map"], {})
 
+    def test_pilot_two_modes_and_old_settings(self):
+        """Two thinking modes now: an old setting lands on the nearest one
+        ("deep" -> auto, which is never weaker; light/balanced -> gentle)."""
+        self.assertEqual(g.pilotmod.MODES, ("auto", "gentle"))
+        for old, new in (("thorough", "auto"), ("balanced", "gentle"), ("fast", "gentle"),
+                         ("auto", "auto"), ("gentle", "gentle"), ("junk", "auto"), (3, "auto")):
+            with open(g.CONFIG_PATH, "w", encoding="utf-8") as f:
+                json.dump({"config_version": 4, "pilot_mode": old}, f)
+            self.assertEqual(g.load_config()["pilot_mode"], new, old)
+        # a slow computer: auto steps down to thorough, never lower first
+        self.assertEqual(g.pilotmod._LIGHTER["auto"], "thorough")
+        self.assertEqual(g.pilotmod._LIGHTER["gentle"], "fast")
+
     def test_best_tiles_saved_per_size_and_guessed_for_old_configs(self):
         self.assertEqual(g.default_config()["best_tiles"], {"4": 0, "5": 0, "6": 0})
         # a config from before 1.4: the best tile is guessed from the best
@@ -2021,8 +2034,8 @@ class TestGameFlow(unittest.TestCase):
                 press(gm.s_pilot.rect.center)
                 self.assertEqual(gm.state, "pilot"); draw()
                 self.assertIs(gm.cfg["pilot_in_best"], False)            # off unless asked
-                press(dict(gm.pp_modes)["thorough"].center); draw()
-                self.assertEqual(gm.cfg["pilot_mode"], "thorough")
+                press(dict(gm.pp_modes)["gentle"].center); draw()
+                self.assertEqual(gm.cfg["pilot_mode"], "gentle")
                 press(dict(gm.pp_paces)["calm"].center); draw()
                 self.assertEqual(gm.cfg["pilot_pace"], "calm")
                 press(gm.pp_in_best.center); draw()
@@ -2183,7 +2196,10 @@ class TestGameFlow(unittest.TestCase):
             fake.inbox.append(["cfg", "mode=thorough", "corner=any", "chain=any", "pace=calm"])
             n = len(fake.sent); gm.frame(1 / 60)
             self.assertEqual((gm.cfg["pilot_mode"], gm.cfg["pilot_corner"], gm.cfg["pilot_pace"]),
-                             ("thorough", "any", "calm"))
+                             ("auto", "any", "calm"))          # an old pilot's "thorough" = auto now
+            fake.inbox.append(["cfg", "mode=gentle"]); gm.frame(1 / 60)
+            self.assertEqual(gm.cfg["pilot_mode"], "gentle")
+            fake.inbox.append(["cfg", "mode=auto"]); gm.frame(1 / 60)
             self.assertFalse(any(l.startswith("cfg") for l in fake.sent[n:]))
             gm.cfg["pilot_pace"] = "normal"; gm.frame(1 / 60)
             self.assertTrue(any(l.startswith("cfg ") and "pace=normal" in l for l in fake.sent[n:]))
@@ -2215,7 +2231,7 @@ class TestGameFlow(unittest.TestCase):
             self.assertIsNone(gm.plink)
             draw()
             mode = gm.cfg["pilot_mode"]
-            press(dict(gm.pp_modes)["fast"].center)
+            press(dict(gm.pp_modes)[next(m for m in gm.PP_MODES if m != mode)].center)
             self.assertEqual(gm.cfg["pilot_mode"], mode)        # greyed: nothing there works
             self.key(pygame.K_ESCAPE)
             self.assertEqual(gm.state, "settings")
