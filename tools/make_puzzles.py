@@ -351,7 +351,7 @@ SURE_PLAN = {2: 4, 3: 4}            # moves -> how many sure puzzles (the hand-m
 def level_of(p):
     """easy / mid / hard: by the moves, and a sure puzzle (random tiles) one step up."""
     if p.get("sure"):
-        return "mid" if p["moves"] <= 2 else "hard"
+        return "easy" if p["moves"] <= 2 else "mid"
     return "easy" if p["moves"] <= 3 else "mid" if p["moves"] == 4 else "hard"
 
 
