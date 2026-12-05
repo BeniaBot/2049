@@ -24,7 +24,8 @@ function Build([string]$src, [string]$dest) {
             '--add-data',"$src\icon_256.png;.",'--add-data',"$src\avatar.png;.",'--add-data',"$src\article.html;.",
             '--distpath',"$src\dist",'--workpath',$work,'--specpath',$work)
   # the standalone pilot (its own window), packed when it is here
-  if (Test-Path "$src\2049 Pilot.exe") { $args += @('--add-binary',"$src\2049 Pilot.exe;.") }
+  # Start-Process joins its arguments with spaces and quotes nothing: the space in the name needs quotes
+  if (Test-Path "$src\2049 Pilot.exe") { $args += @('--add-binary',"`"$src\2049 Pilot.exe;.`"") }
   $args += "$src\2049.py"
   $log = Join-Path $dest 'pyinstaller.log'
   $p = Start-Process python -ArgumentList $args -NoNewWindow -Wait -PassThru -RedirectStandardError $log
