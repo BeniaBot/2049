@@ -5,7 +5,8 @@
 # For each build: three starts (time to a visible window), a minute at rest
 # (CPU), a burst of human-fast moves (CPU, moves that landed, slow frames,
 # whether the game lowered its drawing quality), memory; for B also the
-# pilot flying for 30 seconds.
+# pilot flying for 30 seconds in its own window (both processes counted),
+# and after closing: nothing of it left behind.
 $ErrorActionPreference = 'Stop'
 $out = 'C:\bench\out'
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -46,14 +47,16 @@ function Close-Game($h) {
   while ((Get-Process 2049 -ErrorAction SilentlyContinue) -and $sw.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 250 }
   Get-Process 2049 -ErrorAction SilentlyContinue | Stop-Process -Force
 }
-function CpuSecs { (Get-Process 2049 -ErrorAction SilentlyContinue | Measure-Object -Property TotalProcessorTime -Sum).Sum }
+# the game and, when it flies, the pilot's own window ("2049 Pilot.exe") - both count
+$PROCS = @('2049', '2049 Pilot')
+function CpuNow { (Get-Process -Name $PROCS -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
 function Cpu-Of([scriptblock]$what) {
-  $c0 = (Get-Process 2049 | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum
+  $c0 = CpuNow
   $sw = [Diagnostics.Stopwatch]::StartNew(); & $what; $secs = $sw.Elapsed.TotalSeconds
-  $c1 = (Get-Process 2049 | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum
+  $c1 = CpuNow
   [math]::Round(100 * ($c1 - $c0) / $secs / [Environment]::ProcessorCount, 0)
 }
-function MemMB { [math]::Round(((Get-Process 2049 -ErrorAction SilentlyContinue | Measure-Object -Property PeakWorkingSet64 -Maximum).Maximum) / 1MB, 0) }
+function MemMB { [math]::Round(((Get-Process -Name $PROCS -ErrorAction SilentlyContinue | Measure-Object -Property PeakWorkingSet64 -Sum).Sum) / 1MB, 0) }
 $data = Join-Path $env:APPDATA '2049'
 function Saved { Get-Content (Join-Path $data '2049_game.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
 function Quality { try { (Get-Content (Join-Path $data '2049_config.json') -Raw -Encoding UTF8 | ConvertFrom-Json).render_quality } catch { '-' } }
@@ -91,17 +94,29 @@ try {
     $mem = MemMB
     # --- B only: the pilot, 30 s
     if ($build -eq 'B') {
-      $r = New-Object W+RECT; [W]::GetClientRect($h, [ref]$r) | Out-Null
-      $k = ($r.R - $r.L) / 560.0
-      [W]::Click($h, [int](369 * $k), [int](121 * $k)); Start-Sleep -Milliseconds 800
-      [W]::Click($h, [int](280 * $k), [int](202 * $k)); Start-Sleep -Milliseconds 300   # the pilot panel: its big Start button
-      $p0 = $null
+      # the pilot flies in its own window. A clean config has it off and
+      # there is no mouse here: TWENTY49_PILOT_FLY makes the game open it
+      # and fly by itself
+      Close-Game $h; Start-Sleep -Seconds 1
+      $env:TWENTY49_PILOT_FLY = "1"
+      Start-Process $exe | Out-Null; $h = Wait-Window 120
+      Remove-Item Env:\TWENTY49_PILOT_FLY
+      $sw = [Diagnostics.Stopwatch]::StartNew()
+      while (-not (Get-Process '2049 Pilot' -ErrorAction SilentlyContinue) -and $sw.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 250 }
+      $up = if (Get-Process '2049 Pilot' -ErrorAction SilentlyContinue) { "{0:N1} s" -f $sw.Elapsed.TotalSeconds } else { 'NEVER' }
+      Start-Sleep -Seconds 5
+      $p0 = (Saved).moves
       $pilot = Cpu-Of { Start-Sleep -Seconds 30 }
+      $p1 = (Saved).moves
       [W]::Down($h, 0x1B, 0x01); Start-Sleep -Milliseconds 30; [W]::Up($h, 0x1B, 0x01); Start-Sleep -Seconds 2
-      Note "pilot (30 s): $pilot% of the CPU"
+      Note "pilot: its window up after $up; flying 30 s: $pilot% of the CPU (game + pilot), $($p1 - $p0) moves"
       $mem = MemMB
     }
-    Close-Game $h; Start-Sleep -Seconds 1
+    Close-Game $h; Start-Sleep -Seconds 3
+    $left = @(Get-Process '2049 Pilot' -ErrorAction SilentlyContinue).Count
+    $mei = @(Get-ChildItem $env:TEMP -Directory -Filter '_MEI*' -ErrorAction SilentlyContinue).Count
+    Note "after closing: pilot processes left $left, _MEI folders left $mei"
+    Get-Process '2049 Pilot' -ErrorAction SilentlyContinue | Stop-Process -Force
     $m1 = (Saved).moves
     $slow = @(Select-String -Path $tr -Pattern 'slow frame (\d+)' -AllMatches | ForEach-Object { [int]$_.Matches[0].Groups[1].Value })
     $worst = if ($slow.Count) { ($slow | Measure-Object -Maximum).Maximum } else { 0 }
