@@ -514,7 +514,7 @@ STRINGS = {
         "pilot_invite_q":"Have you met the pilot?",
         "pilot_invite_body":"The game has a pilot that plays by itself and reaches tiles most players never see. Watch it, let it take over for a few minutes, or ask it for just the next move. To play with it, turn on the \"Pilot\" switch in the settings.",
         "pilot_invite_yes":"To settings", "pilot_invite_no":"Not now",
-        "pp_sub":"Plays for you, or just helps when needed", "pp_start":"Start playing",
+        "pp_sub":"Plays for you, or just helps", "pp_start":"Start playing",
         "pp_on":"The pilot", "pp_on_d":"A plane button, and a window of its own",
         "pp_on_note":"A click on the plane opens the pilot's window",
         "pp_off_note":"Off: no pilot button - the game is all yours",
@@ -4694,7 +4694,8 @@ class Game:
                 try:
                     hwnd = pygame.display.get_wm_info().get("window")
                     self.plink = pilotlink.PilotLink(exe, hwnd, font=resource_path("Rubik-Bold.ttf"),
-                                                     env=independent_env(), wake=self._wake_loop)
+                                                     env=independent_env(), wake=self._wake_loop,
+                                                     lang=self.cfg.get("language", "he"))
                 except Exception:
                     self.plink = None
                 if self.plink is not None:
@@ -4731,9 +4732,9 @@ class Game:
 
     def _link_cfg_line(self):
         c = self.cfg
-        return "cfg mode=%s corner=%s chain=%s pace=%s" % (
+        return "cfg mode=%s corner=%s chain=%s pace=%s lang=%s" % (
             c.get("pilot_mode", "auto"), c.get("pilot_corner", "bottom_right"),
-            c.get("pilot_chain", "any"), c.get("pilot_pace", "normal"))
+            c.get("pilot_chain", "any"), c.get("pilot_pace", "normal"), c.get("language", "he"))
 
     def _link_apply_cfg(self, words):
         """Its settings changed in its window: the game keeps them."""

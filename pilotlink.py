@@ -30,8 +30,10 @@ def find_exe(*folders):
 
 
 class PilotLink:
-    def __init__(self, exe, hwnd, font=None, env=None, wake=None):
+    def __init__(self, exe, hwnd, font=None, env=None, wake=None, lang=None):
         args = [exe, "--attach", str(int(hwnd))]
+        if lang:
+            args += ["--lang", lang]      # its window speaks the game's language from the start
         if font and os.path.isfile(font):
             args += ["--font", font]
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

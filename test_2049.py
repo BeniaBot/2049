@@ -2234,7 +2234,11 @@ class TestGameFlow(unittest.TestCase):
             self.assertIs(gm.plink, fake)
             self.assertEqual(gm.state, "game")
             gm.frame(1 / 60)
-            self.assertIn("cfg mode=auto corner=bottom_right chain=any pace=fast", fake.sent)
+            self.assertTrue(any(m.startswith("cfg mode=auto corner=bottom_right chain=any pace=fast lang=") for m in fake.sent), fake.sent)
+            was = gm.cfg["language"]                           # the player switches language: its window follows
+            for lang in ("en", "he", was):
+                gm.cfg["language"] = lang; gm.frame(1 / 60)
+                self.assertTrue([m for m in fake.sent if m.startswith("cfg ")][-1].endswith(" lang=" + lang))
             last = [l.split() for l in fake.sent if l.startswith("board ")][-1]
             self.assertEqual((last[1], last[-1]), (str(gm._link_seq), "play"))
             self.assertEqual(len(last[2].split(",")), 16)
