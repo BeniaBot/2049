@@ -94,7 +94,7 @@ _trace("python + imports ready")
 _TRACE_INPUT = bool(_TRACE) and bool(os.environ.get("TWENTY49_TRACE_INPUT"))
 
 APP_NAME    = "2049"
-APP_VERSION = "1.9.1"
+APP_VERSION = "1.9.2"
 _trace("version " + APP_VERSION)
 GITHUB_REPO = "BeniaBot/2049"   # owner/repo for auto-update checks
 
