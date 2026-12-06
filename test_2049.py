@@ -1946,6 +1946,8 @@ class TestGameFlow(unittest.TestCase):
         real_dir, real_start = g.user_data_dir, getattr(os, "startfile", None)
         g.user_data_dir = lambda: tmp
         os.startfile = lambda p: opened.append(p)
+        real_find, real_popen, real_job = g.pilotlink.find_exe, subprocess.Popen, g.pilotlink._dies_with_us
+        g.pilotlink.find_exe = lambda *a: None                   # no pilot's exe: the browser
         try:
             gm.state = "settings"; gm.update_status = "error"
             gm._force_draw = True; gm.frame(1 / 60)
@@ -1953,12 +1955,23 @@ class TestGameFlow(unittest.TestCase):
             self.press(pygame.MOUSEBUTTONDOWN, gm.s_article.rect.center)
             self.assertEqual(opened, [os.path.join(tmp, "article.html")])
             self.assertEqual(read(opened[0]), html)
+            # with the pilot's exe: the article's own window (a blocked browser does not matter)
+            launched = []
+            g.pilotlink.find_exe = lambda *a: "pilot.exe"
+            subprocess.Popen = lambda args, **k: launched.append(args) or object()
+            g.pilotlink._dies_with_us = lambda proc: None
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.press(pygame.MOUSEBUTTONDOWN, gm.s_article.rect.center)
+            self.assertEqual(launched[0][:3], ["pilot.exe", "--article", os.path.join(tmp, "article.html")])
+            self.assertEqual(len(opened), 1)                     # not the browser as well
+            subprocess.Popen = real_popen
             gm.update_status = "update"; gm.update_available = "9.9.9"
             gm._force_draw = True; gm.frame(1 / 60)
             self.assertIsNone(gm.s_article)                      # the update button keeps its place
             self.assertEqual(gm.s_github.rect.center, (280, 659))
         finally:
             g.user_data_dir = real_dir
+            g.pilotlink.find_exe, subprocess.Popen, g.pilotlink._dies_with_us = real_find, real_popen, real_job
             if real_start is not None:
                 os.startfile = real_start
             gm.update_status = "error"; gm.update_available = None

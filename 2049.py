@@ -6163,6 +6163,20 @@ class Game:
         except Exception:
             self.toast = [self.L("article_failed"), 160]
             return
+        # its own window first (the pilot's exe, with Windows' web engine): it
+        # opens on a computer whose browser is blocked too, and if that engine
+        # is missing it hands the file to the browser itself
+        exe = pilotlink.find_exe(getattr(sys, "_MEIPASS", None), app_dir()) if os.name == "nt" else None
+        if exe:
+            try:
+                import subprocess
+                p = subprocess.Popen([exe, "--article", dst, "--icon", resource_path("icon.ico")],
+                                     env=independent_env(), close_fds=True)
+                # it closes with the game: a packed game's folder (where the exe runs from) goes away
+                self._article_jobs = getattr(self, "_article_jobs", []) + [pilotlink._dies_with_us(p)]
+                return
+            except Exception:
+                pass
         try:
             os.startfile(dst)                      # the default browser
             return
