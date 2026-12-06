@@ -3,8 +3,8 @@
  * at once) and the cached copy is only the fallback when offline. Static
  * files are served from the cache and refreshed in the background. */
 "use strict";
-const CACHE = "2049-v1.2.0";
-const SHELL = ["./", "index.html", "brain2049.js?v=1.2.0", "puzzles2049.js?v=1.2.0", "avatar.png", "icon_64.png",
+const CACHE = "2049-v1.9.0";
+const SHELL = ["./", "index.html", "brain2049.js?v=1.9.0", "puzzles2049.js?v=1.9.0", "avatar.png", "icon_64.png",
                "icon_256.png", "icon_512.png", "manifest.webmanifest", "article.html"];
 
 self.addEventListener("install", e => {
