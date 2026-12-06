@@ -539,9 +539,13 @@ const PZ_TIPS = {"":["pzt_g1","pzt_g2","pzt_g3","pzt_g4","pzt_g5","pzt_g6"], til
 
 // ---- tiles ----
 const TILE_COLORS = {2:"#eee4da",4:"#ede0c8",8:"#f2b179",16:"#f59563",32:"#f67c5f",64:"#f65e3b",
-  128:"#edcf72",256:"#edcc61",512:"#edc850",1024:"#edc53f",2048:"#edc22e"};
-const TILE_GLOW = {128:.24,256:.32,512:.40,1024:.48,2048:.56};
-const tileColor = v => TILE_COLORS[v] || "#3c3a32";
+  128:"#edcf72",256:"#edcc61",512:"#edc850",1024:"#edc53f",2048:"#edc22e",
+  // past 2048 a new league: a jewel for each tile, through the purples, black at the top (= 2049.py)
+  4096:"#14644a",8192:"#1a58a0",16384:"#582c9c",32768:"#3e187a",65536:"#280c52",131072:"#121014"};
+const TILE_GLOW = {128:.24,256:.32,512:.40,1024:.48,2048:.56,
+  4096:.56,8192:.60,16384:.64,32768:.68,65536:.74,131072:.80};
+const GLOW_RGB = {4096:"80,196,150",8192:"112,176,255",16384:"184,138,255",32768:"166,110,255",65536:"196,120,255",131072:"226,170,255"};
+const tileColor = v => TILE_COLORS[v] || (v>2048 ? "#121014" : "#3c3a32");
 const tileText = v => (v===2||v===4) ? "#776e65" : "#f9f6f2";
 function tileFont(v, cell){
   const d = String(v).length;
@@ -549,9 +553,9 @@ function tileFont(v, cell){
   return Math.max(10, Math.round(cell*f)) + "px";
 }
 function tileShadow(v){
-  const g = TILE_GLOW[v];
-  if(g) return `0 0 ${Math.round(28*g+6)}px ${Math.round(10*g)}px rgba(243,215,116,${g*.55}),inset 0 0 0 1px rgba(255,255,255,${g*.4})`;
-  if(v>2048) return "0 2px 6px rgba(0,0,0,.25)";
+  const g = TILE_GLOW[v] || (v>131072 ? .84 : 0);
+  const rgb = GLOW_RGB[v] || (v>2048 ? "236,190,255" : "243,215,116");
+  if(g) return `0 0 ${Math.round(28*g+6)}px ${Math.round(10*g)}px rgba(${rgb},${g*.55}),inset 0 0 0 1px rgba(255,255,255,${g*.4})`;
   return "0 1px 2px rgba(119,110,101,.15)";
 }
 

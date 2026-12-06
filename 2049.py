@@ -185,10 +185,25 @@ TILE_COLORS = {
     2:(238,228,218), 4:(237,224,200), 8:(242,177,121), 16:(245,149,99),
     32:(246,124,95), 64:(246,94,59), 128:(237,207,114), 256:(237,204,97),
     512:(237,200,80), 1024:(237,197,63), 2048:(237,194,46),
-    4096:(60,58,50), 8192:(60,58,50),
+    # past 2048 a new league: a jewel for each tile, each rarer than the last,
+    # through the purples, and black at the top (index.html has the same colours)
+    4096:(20,100,74), 8192:(26,88,160), 16384:(88,44,156),
+    32768:(62,24,122), 65536:(40,12,82), 131072:(18,16,20),
 }
+TOP_TILE_COLOR = (18, 16, 20)            # black: the top of the game
 def tile_color(v):
-    return TILE_COLORS.get(v, (60, 58, 50))
+    return TILE_COLORS.get(v, TOP_TILE_COLOR if v > 2048 else (60, 58, 50))
+# the halo around a tile: golden up to 2048, then its own colour, stronger as it climbs
+TILE_GLOW = {128: 0.24, 256: 0.32, 512: 0.40, 1024: 0.48, 2048: 0.56,
+             4096: 0.56, 8192: 0.60, 16384: 0.64, 32768: 0.68, 65536: 0.74, 131072: 0.80}
+GLOW_COLORS = {4096: (80, 196, 150), 8192: (112, 176, 255), 16384: (184, 138, 255),
+               32768: (166, 110, 255), 65536: (196, 120, 255), 131072: (226, 170, 255)}
+def tile_glow(v):
+    """(strength, colour) of a tile's halo, or None."""
+    k = TILE_GLOW.get(v, 0.84 if v > 131072 else None)
+    if k is None:
+        return None
+    return k, GLOW_COLORS.get(v, (236, 190, 255) if v > 2048 else (243, 215, 116))
 def tile_text_color(v):
     return TEXT_DARK if v in (2, 4) else TEXT_LIGHT
 
@@ -2836,14 +2851,14 @@ class Game:
         bx, by, _, gap, cell = self.board_geometry()
         return int(bx+gap+c*(cell+gap)), int(by+gap+r*(cell+gap)), cell
 
-    _GLOW = {128: 0.24, 256: 0.32, 512: 0.40, 1024: 0.48, 2048: 0.56}
-
     def _tile_glow(self, value, ic):
-        """The soft golden halo the classic game gives 128..2048 (cached per
-        value and size: blurred once, then just blitted)."""
-        k = self._GLOW.get(value)
-        if k is None or ic < 8:
+        """The soft halo: golden for 128..2048 as in the classic game, then in
+        the tile's own colour (cached per value and size: blurred once, then
+        just blitted)."""
+        kc = tile_glow(value)
+        if kc is None or ic < 8:
             return None
+        k, gc = kc
         cache = self.__dict__.setdefault("_glow_cache", {})
         key = (value, ic)
         if key not in cache:
@@ -2853,8 +2868,8 @@ class Game:
             surf = pygame.Surface((size, size), pygame.SRCALPHA)
             # transparent pixels carry the glow's own colour: blurring then
             # never drags in black (that made a muddy brown frame)
-            surf.fill((243, 215, 116, 0))
-            pygame.draw.rect(surf, (243, 215, 116, int(255 * k * 0.55)),
+            surf.fill(gc + (0,))
+            pygame.draw.rect(surf, gc + (int(255 * k * 0.55),),
                              (int(m * S // 2), int(m * S // 2),
                               int(size - m * S), int(size - m * S)),
                              border_radius=int(12 * S))
