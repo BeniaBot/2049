@@ -87,7 +87,14 @@ try {
   $env:TWENTY49_UPDATE_API = 'file:///C:/bench/api.json'
   $trace = Join-Path $out 'trace.txt'
   $env:TWENTY49_TRACE = $trace                  # every copy that starts logs its version
-  function Runs-Version([string]$v) { (Test-Path $trace) -and ((Get-Content $trace -Raw) -match ("version " + [regex]::Escape($v))) }
+  # (the game writes its log from a thread, up to half a second late: wait for the line)
+  function Runs-Version([string]$v) {
+    for ($i = 0; $i -lt 40; $i++) {
+      if ((Test-Path $trace) -and ((Get-Content $trace -Raw -ErrorAction SilentlyContinue) -match ("version " + [regex]::Escape($v)))) { return $true }
+      Start-Sleep -Milliseconds 250
+    }
+    return $false
+  }
 
   # ---------------- portable ----------------
   New-Item -ItemType Directory -Force 'C:\bench\portable' | Out-Null
