@@ -1,0 +1,587 @@
+<title>2048 - הסיפור, המתמטיקה והמכונות</title>
+<title>2048 - the story, the math and the machines</title>
+
+<p class="kicker">מאמר · מתוך 2049</p>
+<p class="kicker">An article · from 2049</p>
+
+<p class="sub">משחק שנכתב בסוף שבוע אחד, ועשר שנים של מתמטיקה ומחשבים שלא הצליחו לסגור אותו.</p>
+<p class="sub">A game written in one weekend, and ten years of mathematics and computers that still haven't closed the case.</p>
+
+<p class="lede">מה האריח הכי גדול שאפשר לבנות? האם יש לוחות שפשוט אי אפשר לנצח? ומה עובר למחשב בראש לפני שהוא מחליק? המקורות מופיעים בסוף, ומה שבדקנו בעצמנו מסומן לאורך הדרך.</p>
+<p class="lede">What is the biggest tile anyone could ever build? Are there boards that simply can't be won? And what goes through a computer's mind before it slides? The sources are at the end, and whatever we checked ourselves is marked along the way.</p>
+
+<nav aria-label="תוכן">
+<nav aria-label="Contents">
+
+<li><a href="#s2"><span class="chip v2">2</span>סוף שבוע אחד</a></li>
+<li><a href="#s2"><span class="chip v2">2</span>One weekend</a></li>
+
+<li><a href="#s4"><span class="chip v4">4</span>החוקים במספרים</a></li>
+<li><a href="#s4"><span class="chip v4">4</span>The rules, in numbers</a></li>
+
+<li><a href="#s8"><span class="chip v8">8</span>האריח הגדול ביותר</a></li>
+<li><a href="#s8"><span class="chip v8">8</span>The biggest tile</a></li>
+
+<li><a href="#s16"><span class="chip v16">16</span>אפשר תמיד לנצח?</a></li>
+<li><a href="#s16"><span class="chip v16">16</span>Can you always win?</a></li>
+
+<li><a href="#s32"><span class="chip v32">32</span>כמה קשה זה באמת</a></li>
+<li><a href="#s32"><span class="chip v32">32</span>How hard is it, really?</a></li>
+
+<li><a href="#s64"><span class="chip v64">64</span>לוחות קטנים נפתרו</a></li>
+<li><a href="#s64"><span class="chip v64">64</span>Small boards are solved</a></li>
+
+<li><a href="#s128"><span class="chip v128">128</span>מכונות מול 2048</a></li>
+<li><a href="#s128"><span class="chip v128">128</span>Machines vs. 2048</a></li>
+
+<li><a href="#s256"><span class="chip v256">256</span>ובלי מחשב?</a></li>
+<li><a href="#s256"><span class="chip v256">256</span>And without a computer?</a></li>
+
+<li><a href="#s512"><span class="chip v512">512</span>איך 2049 חושב</a></li>
+<li><a href="#s512"><span class="chip v512">512</span>How 2049 thinks</a></li>
+
+<li><a href="#s1024"><span class="chip v1024">1024</span>איזה אלגוריתם לבחור</a></li>
+<li><a href="#s1024"><span class="chip v1024">1024</span>Which algorithm to pick</a></li>
+
+<li><a href="#s2048"><span class="chip v2048">2048</span>האם נפתור את 2048?</a></li>
+<li><a href="#s2048"><span class="chip v2048">2048</span>Will 2048 ever be solved?</a></li>
+
+<div class="head"><div class="tile v2">2</div><h2>סוף שבוע אחד</h2></div>
+<div class="head"><div class="tile v2">2</div><h2>One weekend</h2></div>
+
+<p>בתחילת 2014 יצא לטלפונים משחק אריחים בתשלום, אחרי כ-14 חודשי פיתוח: מחליקים את כל הלוח לכיוון אחד, ואריחים מתאימים מתחברים. תוך שבועות הופיעו חיקויים חינמיים, ואחד מהם הפך את החוק לפשוט במיוחד: שני אריחים שווים מתחברים לאריח אחד בערך כפול.</p>
+<p>In early 2014 a paid tile game came out for phones, after some 14 months of work: you slide the whole board one way, and matching tiles join. Within weeks there were free imitations, and one of them made the rule as simple as it gets: two equal tiles join into one tile worth double.</p>
+
+<p>ב-9 במרץ 2014 מפתח איטלקי בן 19 לקח את הרעיון, כתב בסוף שבוע אחד גרסה שרצה בדפדפן, ופרסם אותה בקוד פתוח. הוא קרא לה כמו היעד שלה: <b>2048</b>.</p>
+<p>On March 9, 2014, a 19-year-old developer from Italy took the idea, wrote a version for the browser in a single weekend, and published it as open source. The game was named after its goal: <b>2048</b>.</p>
+
+<div class="stat"><span class="n">4,000,000+</span><span class="l">מבקרים בשבוע הראשון</span></div>
+<div class="stat"><span class="n">4,000,000+</span><span class="l">visitors in the first week</span></div>
+
+<div class="stat"><span class="n">1</span><span class="l">סוף שבוע של כתיבה</span></div>
+<div class="stat"><span class="n">1</span><span class="l">weekend of coding</span></div>
+
+<div class="stat"><span class="n">14</span><span class="l">חודשי פיתוח של המשחק שבתשלום, שקדם לו</span></div>
+<div class="stat"><span class="n">14</span><span class="l">months of work on the paid game that came first</span></div>
+
+<p>הוא סירב להרוויח מהמשחק: לדבריו, זה רעיון שהוא לא המציא. גרסאות רשמיות לטלפון יצאו רק במאי 2014. יוצרי המשחק שבתשלום כתבו מכתב פתוח על גל החיקויים, וסיפרו בו שניצחו ב-2048 כבר בניסיון הראשון. בסוף השנה המשחק שלהם נבחר למשחק השנה בחנות אפליקציות גדולה.</p>
+<p>The developer refused to make money from it: it was, after all, someone else's idea. Official phone versions came out only in May 2014. The makers of the paid game wrote an open letter about the wave of imitations, and mentioned that they had beaten 2048 on their very first try. At the end of the year, theirs was named game of the year in a major app store.</p>
+
+<p class="pull">ככה נולד משחק שכל אחד מבין אחרי מהלך אחד, ושאף אחד, אדם או מחשב, עוד לא פיצח עד הסוף.</p>
+<p class="pull">And so a game was born that anyone understands after one move, and that no one, human or computer, has yet cracked completely.</p>
+
+<div class="head"><div class="tile v4">4</div><h2>החוקים, במספרים</h2></div>
+<div class="head"><div class="tile v4">4</div><h2>The rules, in numbers</h2></div>
+
+<p>אחרי כל מהלך נופל אריח חדש במשבצת פנויה אקראית: <b>2</b> בתשעים אחוז מהפעמים, <b>4</b> בעשרה. ומזה יוצא חוק קטן, שכמעט אף שחקן לא שם אליו לב:</p>
+<p>After every move a new tile drops into a random empty cell: a <b>2</b> ninety percent of the time, a <b>4</b> the other ten. And out of that comes a little law that hardly any player notices:</p>
+
+<p class="pull">סכום כל האריחים על הלוח לא משתנה כשמחליקים. הוא גדל רק כשנופל אריח חדש, וכל פעם ב-2 או ב-4.</p>
+<p class="pull">The sum of all the tiles on the board never changes when you slide. It grows only when a new tile drops, by 2 or by 4.</p>
+
+<p>חיבור של שני אריחים לא משנה את הסכום (<span class="ltr">1024 + 1024 = 2048</span>). לכן הסכום הוא מעין "גיל" של הלוח: הוא סופר כמה אריחים נפלו עד עכשיו. בממוצע, כל מהלך מוסיף <span class="ltr">2.2</span>.</p>
+<p>Joining two tiles doesn't change the sum (<span class="ltr">1024 + 1024 = 2048</span>). So the sum is a kind of "age" of the board: it counts the tiles that have dropped so far. On average, every move adds <span class="ltr">2.2</span>.</p>
+
+<div class="board" aria-label="לוח שסכום האריחים בו 100">
+<div class="board" aria-label="A board whose tiles add up to 100">
+
+<button class="go" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1l13 7-13 7z"/></svg>הפעלה</span></button>
+<button class="go" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1l13 7-13 7z"/></svg>Play</span></button>
+
+<h4>הסכום לא זז, עד שנופל אריח</h4>
+<h4>The sum stays put, until a tile drops</h4>
+
+<div class="num"><b>100</b><i>סכום הלוח</i><em></em></div>
+<div class="num"><b>100</b><i>the sum of the board</i><em></em></div>
+
+<div class="lab"><span class="tag">בדקנו בעצמנו</span>
+<div class="lab"><span class="tag">We checked</span>
+
+<p>ב-2,000 משחקים מדומים, סכום האריחים בסוף המשחק חלקי מספר המהלכים יצא <span class="ltr">2.2</span> בדיוק.</p>
+<p>In 2,000 simulated games, the sum of the tiles at the end, divided by the number of moves, came out at exactly <span class="ltr">2.2</span>.</p>
+
+<p>ומכאן מסקנה שאפשר לבדוק: כדי שיופיע אריח 2048 הסכום חייב להגיע לפחות ל-2048, כלומר <b>צריך לפחות כ-930 מהלכים</b>. המנוע שלנו הגיע ל-2048 הראשון אחרי 946 מהלכים במשחק הקצר ביותר, ו-973 בממוצע.</p>
+<p>And that gives a prediction we can test: for a 2048 to appear, the sum has to reach at least 2048, so <b>you need at least about 930 moves</b>. Our engine made its first 2048 after 946 moves in its shortest game, and after 973 on average.</p>
+
+<h3>מאיפה בא הניקוד</h3>
+<h3>Where the score comes from</h3>
+
+<p>כל חיבור מוסיף לניקוד את ערך האריח החדש. אריח של 2048 שנבנה כולו מ-2 נותן לאורך הדרך <b>20,480 נקודות</b>: עשר "קומות" של חיבורים, וכל קומה שווה 2048. כל 4 שנפל מוכן חוסך חיבור אחד, ולכן גם 4 נקודות. מהניקוד שלך בסוף המשחק אפשר לנחש, בערך, כמה ארבע נפלו לך.</p>
+<p>Every merge adds the value of the new tile to your score. A 2048 built entirely out of 2s pays <b>20,480 points</b> along the way: ten "floors" of merges, each worth 2048. Every 4 that drops ready-made saves one merge, and so costs you 4 points. From your score at the end you can guess, roughly, how many 4s you were dealt.</p>
+
+<div class="head"><div class="tile v8">8</div><h2>האריח הגדול ביותר</h2></div>
+<div class="head"><div class="tile v8">8</div><h2>The biggest tile</h2></div>
+
+<p>על לוח של 16 משבצות האריח הגדול ביותר האפשרי הוא <b>131072</b> (<span class="ltr">2<sup>17</sup></span>). כדי לבנות אותו, הלוח צריך להיות כמעט מלא. למשל ב"מדרגות" יורדות: 65536, 32768 וכן הלאה עד 4, וכשבמשבצת האחרונה נופל דווקא <b>4</b>, אפשר לחבר הכול, שלב אחר שלב, לאריח אחד.</p>
+<p>On a board of 16 cells, the biggest tile possible is <b>131072</b> (<span class="ltr">2<sup>17</sup></span>). To build it, the board has to be almost full. For example, with a descending "staircase": 65536, 32768 and so on down to 4. If a <b>4</b> then drops into the last cell, the whole thing folds, step by step, into a single tile.</p>
+
+<div class="board" aria-label="לוח מדרגות לקראת 131072">
+<div class="board" aria-label="A staircase board on the way to 131072">
+
+<h4>הכול תלוי באריח אחד</h4>
+<h4>It all comes down to one tile</h4>
+
+<p>נשארה משבצת אחת. מה ייפול בה?</p>
+<p>One cell is left. What drops into it?</p>
+
+<div class="pick"><button class="v4" type="button" value="4">נפל <b>4</b></button><button class="v2" type="button" value="2">נפל <b>2</b></button></div>
+<div class="pick"><button class="v4" type="button" value="4">It's a <b>4</b></button><button class="v2" type="button" value="2">It's a <b>2</b></button></div>
+
+<p>החשבון פשוט: סכום כל המדרגות מ-4 עד 65536 הוא <span class="ltr">131068</span>, וחסרים בדיוק 4 כדי להגיע ל-131072. 262144 בלתי אפשרי, כי אין מספיק משבצות לבנות אליו מדרגות. ב-2018 הוכח הכלל לכל גודל לוח: על לוח של <i>n</i> משבצות האריח הגדול ביותר הוא <span class="ltr">2<sup>n+1</sup></span>.</p>
+<p>The arithmetic is simple: all the steps from 4 to 65536 add up to <span class="ltr">131068</span>, exactly 4 short of 131072. And 262144 is impossible, because there aren't enough cells for a staircase that tall. In 2018 the rule was proved for any board: with <i>n</i> cells, the biggest tile is <span class="ltr">2<sup>n+1</sup></span>.</p>
+
+<h3>ואפשר באמת להגיע לשם?</h3>
+<h3>Can you really get there?</h3>
+
+<p>לוח מדרגות על הנייר זה דבר אחד. השאלה האמיתית היא אם אפשר להגיע אליו במהלכים של המשחק עצמו. ואפשר: המדרגות נבנות מהסוף להתחלה, קצת כמו במגדלי האנוי. כל מדרגה נבנית בעזרת המשבצות שאחריה, והמדרגות הגדולות, שכבר במקומן, לא זזות, כי השורות שלהן מלאות. משבצת פנויה אחת מספיקה ל-4, שתיים ל-8, וכל משבצת נוספת מכפילה את מה שאפשר לבנות.</p>
+<p>A staircase on paper is one thing. The real question is whether the game's own moves can get you there. They can: the staircase is built from the end backwards, a bit like the Tower of Hanoi. Each step is built using the cells after it, while the big steps, already in place, don't move because their rows are full. One empty cell is enough for a 4, two for an 8, and each extra cell doubles what you can build.</p>
+
+<p>מה שחסר הוא לא מהלך אלא מזל: יותר משלושים אלף אריחים ברצף, כל אחד בדיוק במשבצת ובערך שצריך. לכן אף תוכנה לא הגיעה לשם בלי לבטל מהלכים. אבל מי שמרשה לעצמו לשמור את המשחק ולחזור אחורה בלי הגבלה, בעצם בוחר לעצמו את המזל. בשבילו 131072 כבר לא בלתי אפשרי, רק עניין של הרבה מאוד סבלנות.</p>
+<p>What's missing isn't a move, it's luck: more than thirty thousand tiles in a row, each in just the right cell with just the right value. That's why no program has got there without taking moves back. But anyone who saves the game and goes back as often as they like is, in effect, choosing their own luck. For them 131072 is no longer impossible, just a matter of a great deal of patience.</p>
+
+<p>נתנו למחשב לבחור את המזל: איפה ייפול כל אריח, ואם יהיה 2 או 4. הוא מצא משחק שלם, מתחילתו ועד 131072, ב-<span class="ltr">32,925</span> מהלכים. 65536 הראשון הופיע באמצע הדרך, במהלך <span class="ltr">16,482</span>.</p>
+<p>We let a computer choose the luck: where each tile drops, and whether it's a 2 or a 4. It found a complete game, from the first move to 131072, in <span class="ltr">32,925</span> moves. The first 65536 appeared halfway, at move <span class="ltr">16,482</span>.</p>
+
+<p>כמעט כל אריח שבחר היה 4 (<span class="ltr">32,637</span> מהם), כי כך הדרך קצרה יותר. אחר כך עברנו שוב על כל המהלכים, אחד אחד, לפי חוקי המשחק. כולם חוקיים.</p>
+<p>Nearly every tile it chose was a 4 (<span class="ltr">32,637</span> of them), because that makes the road shorter. Then we went over all the moves again, one by one, by the rules of the game. Every one of them is legal.</p>
+
+<div class="board" aria-label="הלוח בתחילת המשחק">
+<div class="board" aria-label="The board at the start of the game">
+
+<h4>המשחק שהגיע ל-131072</h4>
+<h4>The game that reached 131072</h4>
+
+<p>כל המהלכים, מהראשון ועד האחרון. ההילוך מהיר, ומאט ברגעים החשובים.</p>
+<p>Every move, from first to last. It runs fast, and slows down for the big moments.</p>
+
+<div class="num"><b>0</b><i>מהלכים</i></div>
+<div class="num"><b>0</b><i>moves</i></div>
+
+<div class="marks" role="group" aria-label="קפיצה לרגע שבו נוצר האריח"><button class="v2048" type="button" value="2048">2048</button><button class="v4096" type="button" value="4096">4096</button><button class="v8192" type="button" value="8192">8192</button><button class="v16384" type="button" value="16384">16384</button><button class="v32768" type="button" value="32768">32768</button><button class="v65536" type="button" value="65536">65536</button><button class="v131072" type="button" value="131072">131072</button></div>
+<div class="marks" role="group" aria-label="Jump to the moment the tile is made"><button class="v2048" type="button" value="2048">2048</button><button class="v4096" type="button" value="4096">4096</button><button class="v8192" type="button" value="8192">8192</button><button class="v16384" type="button" value="16384">16384</button><button class="v32768" type="button" value="32768">32768</button><button class="v65536" type="button" value="65536">65536</button><button class="v131072" type="button" value="131072">131072</button></div>
+
+<div class="head"><div class="tile s v16">16</div><h2>אפשר תמיד לנצח?</h2></div>
+<div class="head"><div class="tile s v16">16</div><h2>Can you always win?</h2></div>
+
+<p>זו השאלה הראשונה שכל שחקן שואל, ו<b>התשובה עדיין לא ידועה</b>.</p>
+<p>It's the first question every player asks, and <b>the answer is still unknown</b>.</p>
+
+<p>ב-2023 הוכח בחישוב מחשב קפדני שיש דרך משחק שמנצחת בסיכוי של <b>לפחות <span class="ltr">99.969%</span></b>. באותה עבודה הוכח עוד דבר: גם אם כל אריח חדש נופל במקום הגרוע ביותר בשבילך, תמיד אפשר להגיע לפחות ל-<b>256</b>.</p>
+<p>In 2023 a rigorous computer calculation proved that there is a way of playing that wins with a chance of <b>at least <span class="ltr">99.969%</span></b>. The same work proved something else: even if every new tile drops in the worst possible place for you, you can always reach at least <b>256</b>.</p>
+
+<h3>ומה כשהמחשב משחק נגדך?</h3>
+<h3>And when the computer plays against you?</h3>
+
+<p>כבר ב-2014 מישהו בנה גרסה שבה המחשב לא מגריל את מקום האריח החדש, אלא בוחר את המקום הכי מעצבן, ואפילו את הערך, 2 או 4. ברמה הקשה ביותר שלה, לדברי הכותב, תוכנה ששיחקה בה בדרך כלל לא עברה את 128. בדיון מתמטי מאותה שנה התשובה המקובלת הייתה ש"כנראה אי אפשר לנצח" בגרסה כזו, אבל בלי הוכחה: הוכחה מדויקת, נכתב שם, תהיה מייגעת מאוד.</p>
+<p>Back in 2014 someone built a version where the computer doesn't draw the new tile's place at random, but picks the most annoying one, and even the value, 2 or 4. On its hardest level, according to its author, a program playing it usually didn't get past 128. In a mathematical discussion that same year, the accepted answer was that such a version probably can't be won, but without a proof: an exact one, it said, would be very tedious.</p>
+
+<div class="board" aria-label="עמודה של 2 ו-4 לסירוגין">
+<div class="board" aria-label="A column of alternating 2s and 4s">
+
+<figcaption>ככה זה נראה מול מחשב מרושע: אחרי ארבעה מהלכים בלבד יש עמודה של 2 ו-4 לסירוגין, ואין בה שום חיבור.</figcaption>
+<figcaption>This is what an evil computer looks like: after only four moves there's a column of alternating 2s and 4s, with nothing to merge.</figcaption>
+
+<p>ולזה יש השלכה גם על המשחק הרגיל: כל רצף של מזל רע יכול לצאת גם בהגרלה. אם המחשב המרושע יודע להכשיל כל שחקן, אז גם במשחק רגיל יש לוחות שאי אפשר להציל, וסיכוי קטן מאוד, אבל לא אפס, ליפול על אחד מהם. רוב מי שבדק משוכנע שזה המצב. הוכחה עוד אין.</p>
+<p>And this matters for the ordinary game too: any streak of bad luck can also come up in a fair draw. If the evil computer can stop any player, then the ordinary game also has boards that can't be saved, and a tiny chance, but not zero, of landing on one. Most people who have looked into it are convinced that this is so. There's still no proof.</p>
+
+<p>ב-2049 יש רמת קושי "בלתי אפשרי" בדיוק כזו: כל אריח במקום הגרוע ביותר, והמחשב בוחר גם אם יפול 2 או 4. בסימולציה, המנוע שלנו עצמו, שבמשחק הרגיל מגיע כמעט תמיד ל-8192, הגיע מולה ל-64 עד 256 בלבד. שחקן פשוט של פינה הגיע ל-16 עד 128.</p>
+<p>2049 has a difficulty level just like that, "Impossible": every tile in the worst place, and the computer also chooses 2 or 4. In a simulation our own engine, which in the ordinary game almost always reaches 8192, only got to between 64 and 256 against it. A simple corner player got to between 16 and 128.</p>
+
+<div class="head"><div class="tile s v32">32</div><h2>כמה קשה זה, באמת</h2></div>
+<div class="head"><div class="tile s v32">32</div><h2>How hard is it, really?</h2></div>
+
+<p>במדעי המחשב יש דרך מדויקת לשאול "כמה קשה בעיה": בודקים אם היא שייכת למשפחה של בעיות שאין להן, עד כמה שידוע, שום קיצור דרך. אפשר לבדוק פתרון שלהן מהר, אבל למצוא אותו לוקח זמן שמתפוצץ כשהבעיה גדלה. למשפחה הזו קוראים <b>NP-קשה</b>.</p>
+<p>Computer science has a precise way of asking "how hard is a problem": does it belong to the family of problems that have, as far as anyone knows, no shortcut at all? A solution can be checked quickly, but finding one takes time that explodes as the problem grows. That family is called <b>NP-hard</b>.</p>
+
+<p>ב-2015 הוכח, פעמיים ובדרכים שונות, ש-2048 שייך למשפחה הזו. רק שה-2048 של ההוכחות הוא לא בדיוק זה שאתה משחק:</p>
+<p>In 2015 it was proved, twice and in different ways, that 2048 belongs to this family. Except that the 2048 of the proofs isn't quite the one you play:</p>
+
+<li>לוח בכל גודל, לא רק <span class="ltr">4×4</span>;</li>
+<li>a board of any size, not just <span class="ltr">4×4</span>;</li>
+
+<li>נותנים לוח מוכן, והשאלה היא: האם אפשר להגיע ממנו לאריח מסוים?</li>
+<li>you're given a board, and the question is: can a certain tile be reached from it?</li>
+
+<li>בהוכחה הראשונה <b>לא נופלים אריחים חדשים</b> בכלל. זו בעצם חידה, לא המשחק האקראי.</li>
+<li>in the first proof, <b>no new tiles drop</b> at all. It's really a puzzle, not the random game.</li>
+
+<p>טענה מ-2014, שהבעיה קשה אף יותר, שנויה במחלוקת.</p>
+<p>A claim from 2014, that the problem is harder still, is disputed.</p>
+
+<div class="note"><span class="tag">בשורה התחתונה</span>
+<div class="note"><span class="tag">The bottom line</span>
+
+<p>על הלוח הרגיל של <span class="ltr">4×4</span> התוצאות האלה לא אומרות כלום. הן מדברות על לוחות שגדלים בלי סוף. לוח של 16 משבצות הוא "רק" מספר עצום, אבל סופי, של מצבים.</p>
+<p>About the ordinary <span class="ltr">4×4</span> board these results say nothing. They're about boards that grow without end. A board of 16 cells has "only" a huge, but finite, number of positions.</p>
+
+<div class="head"><div class="tile s v64">64</div><h2>לוחות קטנים כבר נפתרו</h2></div>
+<div class="head"><div class="tile s v64">64</div><h2>Small boards are already solved</h2></div>
+
+<p>"לפתור משחק לגמרי" פירושו לדעת, בכל מצב אפשרי, מהו המהלך הטוב ביותר. בוודאות, בלי לנחש.</p>
+<p>To "solve a game completely" means knowing the best move in every possible position. For certain, with no guessing.</p>
+
+<li><b>2022:</b> לוח של <span class="ltr">3×3</span> נפתר לגמרי.</li>
+<li><b>2022:</b> a <span class="ltr">3×3</span> board was completely solved.</li>
+
+<li><b>אוקטובר 2025:</b> אותה קבוצת חוקרים פתרה לגמרי לוח של <span class="ltr">4×3</span>, שורה אחת פחות מהמשחק האמיתי.</li>
+<li><b>October 2025:</b> the same group of researchers completely solved a <span class="ltr">4×3</span> board, one row short of the real game.</li>
+
+<div class="stat"><span class="n">1,152,817,492,752</span><span class="l">מצבים אפשריים בלוח של <span class="ltr">4×3</span>, יותר מטריליון</span></div>
+<div class="stat"><span class="n">1,152,817,492,752</span><span class="l">possible positions on a <span class="ltr">4×3</span> board, more than a trillion</span></div>
+
+<div class="stat"><span class="n">≈ 50,724</span><span class="l">הניקוד הממוצע במשחק מושלם על <span class="ltr">4×3</span></span></div>
+<div class="stat"><span class="n">≈ 50,724</span><span class="l">the average score of a perfect game on <span class="ltr">4×3</span></span></div>
+
+<p>הטריק שאפשר את זה הוא בדיוק ה"גיל" מהפרק על החוקים: מחלקים את כל המצבים לפי סכום האריחים. מכיוון שהסכום רק עולה, וכל פעם ב-2 או ב-4, אפשר לחשב "גיל" אחרי "גיל", מהסוף להתחלה, בלי להחזיק את כל טריליון המצבים בזיכרון בבת אחת.</p>
+<p>The trick that made it possible is exactly the "age" from the chapter on the rules: sort all the positions by the sum of their tiles. Since the sum only grows, by 2 or by 4 each time, you can work out one "age" after another, from the end to the beginning, without ever holding all trillion positions in memory at once.</p>
+
+<div class="head"><div class="tile s v128">128</div><h2>מכונות מול 2048</h2></div>
+<div class="head"><div class="tile s v128">128</div><h2>Machines vs. 2048</h2></div>
+
+<p>תוך ימים מהפרסום, מתכנתים כבר כתבו תוכנות שמשחקות במקומם, וכל אחד ניסה לעקוף את הקודם:</p>
+<p>Within days of the release, programmers were already writing programs to play it for them, each one trying to outdo the last:</p>
+
+<li><span class="yr v8">2014</span><b>מחשב שמניח שהגורל מרושע.</b> חיפוש שמניח שהאריח הבא ייפול תמיד במקום הגרוע ביותר. רץ בדפדפן, וניצח בכ-90% מהמשחקים.</li>
+<li><span class="yr v8">2014</span><b>A computer that assumes fate is evil.</b> A search that assumes the next tile will always drop in the worst place. It ran in the browser, and won about 90% of its games.</li>
+
+<li><span class="yr v8">2014</span><b>אלפי משחקים אקראיים בכל מהלך.</b> לכל כיוון משחקים עד הסוף המון משחקים באקראי, ובוחרים את הכיוון שבו הממוצע הכי טוב. עם 100 משחקים למהלך: 2048 ב-80%. עם 10,000: תמיד 2048, ו-8192 רק בכאחוז.</li>
+<li><span class="yr v8">2014</span><b>Thousands of random games on every move.</b> For each direction, play lots of games at random to the end, and pick the direction with the best average. With 100 games per move: 2048 in 80% of games. With 10,000: always 2048, and 8192 in only about one percent.</li>
+
+<li><span class="yr v16">2014</span><b>חיפוש תוחלת, מהיר מאוד.</b> כל הלוח נדחס למספר אחד, ונבדקים יותר מעשרה מיליון מצבים בשנייה. 8192 בכל המשחקים, 16384 ב-94%, ו-<b>32768 ב-36%</b>. השיטה הזו, עם שיפורים, היא גם הבסיס של המנוע שלנו.</li>
+<li><span class="yr v16">2014</span><b>Expectation search, very fast.</b> The whole board is squeezed into a single number, and more than ten million positions are checked every second. 8192 in every game, 16384 in 94%, and <b>32768 in 36%</b>. This method, with improvements, is also the basis of our engine.</li>
+
+<li><span class="yr v32">2014</span><b>המחשב לומד בעצמו.</b> במקום נוסחה שאדם כתב, התוכנה משחקת מיליוני משחקים ולומדת טבלאות ענק של "כמה טובה כל תבנית קטנה בלוח".</li>
+<li><span class="yr v32">2014</span><b>The computer teaches itself.</b> Instead of a formula written by a human, the program plays millions of games and learns giant tables of "how good is each little pattern on the board".</li>
+
+<li><span class="yr v64">2016</span><b>למידה וחיפוש יחד.</b> 32768 ב-70% מהמשחקים, וממוצע של יותר מ-600 אלף נקודות. התוכנה החזקה ביותר באותו זמן.</li>
+<li><span class="yr v64">2016</span><b>Learning and search together.</b> 32768 in 70% of games, and an average of more than 600 thousand points. The strongest program of its day.</li>
+
+<li><span class="yr v64">2016</span><b>65536 לראשונה.</b> משחק אחד מתוך 10,000. באותה עבודה 32768 הגיע ב-31.75% מהמשחקים.</li>
+<li><span class="yr v64">2016</span><b>The first 65536.</b> One game out of 10,000. In the same work, 32768 came up in 31.75% of games.</li>
+
+<li><span class="yr v128">2021</span><b>השיא של היום.</b> 32768 ב-72% מהמשחקים, ממוצע של <span class="ltr">625,377</span> נקודות. 65536 רק ב-0.02% מהמשחקים.</li>
+<li><span class="yr v128">2021</span><b>Today's record.</b> 32768 in 72% of games, with an average of <span class="ltr">625,377</span> points. 65536 in only 0.02% of games.</li>
+
+<li><span class="yr v256">2025</span><b>רשתות עמוקות.</b> שיטות הלמידה העמוקות, המפורסמות ממשחקי מחשב אחרים, מגיעות כאן רק ל-2048 או 4096. טבלאות הלמידה הפשוטות של 2014 עדיין מנצחות אותן בהרבה.</li>
+<li><span class="yr v256">2025</span><b>Deep networks.</b> Deep learning, famous from other computer games, only gets to 2048 or 4096 here. The simple learned tables of 2014 still beat it by far.</li>
+
+<div class="note"><span class="tag">ו-131072?</span>
+<div class="note"><span class="tag">And 131072?</span>
+
+<p>לא מצאנו דיווח על תוכנה שהגיעה ל-131072 בלי לבטל מהלכים. הסיבה היא לא רק כישרון: צריך גם שה-4 הנכון ייפול בדיוק ברגע הנכון.</p>
+<p>We found no report of a program that reached 131072 without taking moves back. It isn't only a matter of skill: the right 4 also has to drop at exactly the right moment.</p>
+
+<div class="head"><div class="tile s v256">256</div><h2>ובלי מחשב?</h2></div>
+<div class="head"><div class="tile s v256">256</div><h2>And without a computer?</h2></div>
+
+<p>מדדנו שני שחקנים "טיפשים", 1,000 משחקים לכל אחד, כדי לראות כמה רחוק מגיעים בלי לחשוב בכלל.</p>
+<p>We measured two "mindless" players, 1,000 games each, to see how far you get without thinking at all.</p>
+
+<tr><th>שחקן</th><th>האריח הגדול שהגיע אליו</th><th>ניקוד ממוצע</th></tr>
+<tr><th>Player</th><th>Biggest tile reached</th><th>Average score</th></tr>
+
+<tr><td><b>אקראי לגמרי</b><br><span style="color:var(--muted)">בוחר כיוון באקראי</span></td><td>בדרך כלל 64 או 128. ל-256 רק ב-8%, ול-512 אף פעם.</td><td class="num">1,107</td></tr>
+<tr><td><b>Completely random</b><br><span style="color:var(--muted)">picks a direction at random</span></td><td>Usually 64 or 128. 256 in only 8% of games, and 512 never.</td><td class="num">1,107</td></tr>
+
+<tr><td><b>פינה בלבד</b><br><span style="color:var(--muted)">למטה, אחרת שמאלה, אחרת ימינה, ורק אם אין ברירה - למעלה</span></td><td>256 ב-45% מהמשחקים, 512 ב-4%, ו-1024 אף פעם.</td><td class="num">2,452</td></tr>
+<tr><td><b>Corner only</b><br><span style="color:var(--muted)">down, else left, else right, and up only when there's no choice</span></td><td>256 in 45% of games, 512 in 4%, and 1024 never.</td><td class="num">2,452</td></tr>
+
+<p>"תשמור את הגדול בפינה" זו עצה טובה, אבל היא רק ההתחלה. שחקן טוב מוסיף לה עוד שלושה הרגלים:</p>
+<p>"Keep the big one in the corner" is good advice, but it's only the start. A good player adds three more habits:</p>
+
+<li><b>שרשרת:</b> מסדר את האריחים הגדולים בשורה יורדת מהפינה, כמו נחש, כך שכל חיבור קטן מתגלגל לחיבור גדול;</li>
+<li><b>A chain:</b> line the big tiles up in descending order from the corner, like a snake, so that every small merge rolls into a big one;</li>
+
+<li><b>שורה מלאה:</b> שומר את השורה של הפינה מלאה, כדי שהחלקה הצידה לא תזיז את הגדול;</li>
+<li><b>A full row:</b> keep the corner's row full, so that a slide sideways doesn't move the big tile;</li>
+
+<li><b>מקום:</b> מחבר אריחים קטנים מוקדם, לפני שהלוח נסתם.</li>
+<li><b>Room:</b> merge small tiles early, before the board clogs up.</li>
+
+<p>את כל אלה המאמן של 2049 מלמד תוך כדי משחק, ורק כשהלוח באמת מראה את מה שהוא אומר.</p>
+<p>The coach in 2049 teaches all of this while you play, and only when the board really shows what it's saying.</p>
+
+<div class="head"><div class="tile s v512">512</div><h2>איך 2049 חושב</h2></div>
+<div class="head"><div class="tile s v512">512</div><h2>How 2049 thinks</h2></div>
+
+<p>ב-2049 יש שני "מוחות", ושניהם עובדים באותה שיטה: <b>חיפוש תוחלת</b> (Expectimax). הרעיון פשוט להפליא: המחשב מדמיין את העתיד, מהלך אחרי מהלך, ושוקל כל אפשרות לפי הסיכוי שהיא באמת תקרה.</p>
+<p>2049 has two "brains", and both work the same way: <b>expectation search</b> (Expectimax). The idea is wonderfully simple: the computer imagines the future, move after move, and weighs each possibility by the chance that it will really happen.</p>
+
+<div class="tree" aria-label="עץ החיפוש">
+<div class="tree" aria-label="The search tree">
+
+<div class="lvl"><div class="node n-root">הלוח עכשיו</div></div>
+<div class="lvl"><div class="node n-root">The board now</div></div>
+
+<div class="node n-max">שמאלה</div><div class="node n-max">ימינה</div><div class="node n-max">למעלה</div><div class="node n-max">למטה</div>
+<div class="node n-max">Left</div><div class="node n-max">Right</div><div class="node n-max">Up</div><div class="node n-max">Down</div>
+
+<p class="lvl-label">תור השחקן: בוחרים את הכיוון הכי טוב</p>
+<p class="lvl-label">The player's turn: pick the best direction</p>
+
+<div class="node n-chance">2 במשבצת א<small>סיכוי 90%, חלקי המשבצות</small></div>
+<div class="node n-chance">2 in cell A<small>90% chance, divided by the cells</small></div>
+
+<div class="node n-chance">4 במשבצת א<small>סיכוי 10%, חלקי המשבצות</small></div>
+<div class="node n-chance">4 in cell A<small>10% chance, divided by the cells</small></div>
+
+<div class="node n-chance">2 במשבצת ב</div>
+<div class="node n-chance">2 in cell B</div>
+
+<div class="node n-dim">ועוד...</div>
+<div class="node n-dim">and so on...</div>
+
+<p class="lvl-label">תור המזל: לוקחים ממוצע לפי הסיכויים. זו ה"תוחלת"</p>
+<p class="lvl-label">Luck's turn: average them by their chances. That's the "expectation"</p>
+
+<div class="lvl"><div class="node n-max">שוב ארבעה כיוונים</div><div class="node n-chance">שוב כל אריח אפשרי</div><div class="node n-dim">וכך כמה מהלכים קדימה</div></div>
+<div class="lvl"><div class="node n-max">Four directions again</div><div class="node n-chance">Every possible tile again</div><div class="node n-dim">and so on, several moves ahead</div></div>
+
+<div class="lvl"><div class="node n-eval">ציון ללוח<small>משבצות פנויות, גדול בפינה, שרשרת, אריחים שווים צמודים</small></div></div>
+<div class="lvl"><div class="node n-eval">A score for the board<small>empty cells, the big one in the corner, the chain, equal neighbors</small></div></div>
+
+<p class="lvl-label">בקצה כל ענף: נוסחת ניקוד, והתשובה עולה חזרה עד למעלה</p>
+<p class="lvl-label">At the end of every branch: a scoring formula, and the answer climbs all the way back up</p>
+
+<div class="board" aria-label="לוח באמצע משחק">
+<div class="board" aria-label="A board in mid-game">
+
+<h4>לראות אותו חושב</h4>
+<h4>Watch it think</h4>
+
+<p>כאן הוא מביט מהלך אחד קדימה. במשחק, כמה וכמה.</p>
+<p>Here it looks one move ahead. In the game, quite a few.</p>
+
+<div class="ways"><div data-d="2" data-n="למעלה"><span class="d">למעלה</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="0" data-n="שמאלה"><span class="d">שמאלה</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="1" data-n="ימינה"><span class="d">ימינה</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="3" data-n="למטה"><span class="d">למטה</span><span class="t"><i></i></span><span class="s"></span></div></div>
+<div class="ways"><div data-d="2" data-n="Up"><span class="d">Up</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="0" data-n="Left"><span class="d">Left</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="1" data-n="Right"><span class="d">Right</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="3" data-n="Down"><span class="d">Down</span><span class="t"><i></i></span><span class="s"></span></div></div>
+
+<div class="note"><span class="tag">עץ החלטה או עץ חיפוש?</span>
+<div class="note"><span class="tag">Decision tree or search tree?</span>
+
+<p>בלמידת מכונה יש "עץ החלטה": סדרת תנאים כמו "אם X גדול מ-5", שנלמדת מתוך נתונים. העץ שלנו הוא <b>עץ חיפוש</b>: הוא נבנה מחדש בכל מהלך, ישר מחוקי המשחק, וכל ענף בו הוא עתיד אפשרי עם הסיכוי שלו. שום דבר בו לא נלמד מראש.</p>
+<p>Machine learning has "decision trees": a series of conditions like "if X is greater than 5", learned from data. Ours is a <b>search tree</b>: it's built from scratch on every move, straight from the rules of the game, and each branch is a possible future with its own chance. Nothing in it is learned in advance.</p>
+
+<h3>המנוע</h3>
+<h3>The engine</h3>
+
+<p>המנוע כתוב ב-C, והמשחק והטייס האוטומטי משתמשים בו בדיוק באותה צורה. כמה דברים שהופכים אותו למהיר:</p>
+<p>The engine is written in C, and the game and the pilot use it in exactly the same way. A few things that make it fast:</p>
+
+<li><b>לוח במספר אחד:</b> כל משבצת תופסת ארבע סיביות, וכל הלוח נכנס למספר אחד של 64 סיביות;</li>
+<li><b>The board as one number:</b> each cell takes four bits, so the whole board fits in one 64-bit number;</li>
+
+<li><b>טבלה מוכנה לכל שורה:</b> יש רק 65,536 שורות אפשריות, אז ההחלקה של כל אחת מהן מחושבת מראש;</li>
+<li><b>A ready-made table for every row:</b> there are only 65,536 possible rows, so the slide of each one is worked out in advance;</li>
+
+<li><b>זיכרון:</b> לוח שכבר חושב לא מחושב שוב;</li>
+<li><b>Memory:</b> a board that was already worked out isn't worked out again;</li>
+
+<li><b>ויתור חכם:</b> ענפים שהסיכוי שלהם זעיר לא נבדקים עד הסוף.</li>
+<li><b>Smart skipping:</b> branches with a tiny chance aren't followed to the end.</li>
+
+<p>מעל נוסחת הניקוד יש שני עקרונות קבועים: <b>הגדול בפינה</b> ו<b>שרשרת יורדת ממנו</b>. יש גם "שומר הישרדות": כשהוא מזהה סכנה כמה מהלכים קדימה, הוא מוותר זמנית על הפינה כדי לשרוד.</p>
+<p>On top of the scoring formula there are two fixed principles: <b>the big tile in the corner</b> and <b>a descending chain from it</b>. There's also a "survival guard": when it spots danger a few moves ahead, it gives up the corner for a while in order to survive.</p>
+
+<tr><th>מצב חשיבה</th><th>ניקוד ממוצע</th><th>הגיעו ל-16384</th><th>הגיעו ל-32768</th></tr>
+<tr><th>Thinking mode</th><th>Average score</th><th>Reached 16384</th><th>Reached 32768</th></tr>
+
+<tr><td>עדינה, למחשב חלש</td><td class="num">299,088</td><td class="num">71%</td><td class="num">5%</td></tr>
+<tr><td>Gentle, for a weak computer</td><td class="num">299,088</td><td class="num">71%</td><td class="num">5%</td></tr>
+
+<tr><td>אוטומטי</td><td class="num">412,085</td><td class="num">91%</td><td class="num">25%</td></tr>
+<tr><td>Auto</td><td class="num">412,085</td><td class="num">91%</td><td class="num">25%</td></tr>
+
+<p>300 משחקים מלאים בכל מצב. במצב האוטומטי תשעה מכל עשרה משחקים הגיעו לפחות ל-16384, ואחד מכל ארבעה הגיע ל-32768. הוא חושב בממוצע כחמישים אלפיות שנייה למהלך, ורוב החשיבה הזו מתחבאת מאחורי אנימציית ההחלקה, כך שבקושי מרגישים אותה.</p>
+<p>300 complete games in each mode. On Auto, nine games out of ten reached at least 16384, and one in four reached 32768. It thinks for about fifty milliseconds a move on average, and most of that hides behind the sliding animation, so you hardly feel it.</p>
+
+<h3>המוח והמאמן</h3>
+<h3>The brain and the coach</h3>
+
+<p>המוח קטן יותר, ורץ בכל מהלך שלך. הוא מחשב את סיכויי ההישרדות שלך בשלושת המהלכים הבאים, ובודק כמה כל אריח נמוך מפריע ללוח. מזה נולדות העצות: אזהרה לפני מהלך מסוכן, הערה על אריח שתוקע את השרשרת, ומחמאה על שיא.</p>
+<p>The brain is smaller, and runs on every one of your moves. It works out your chances of surviving the next three moves, and checks how much each low tile is in the way. That's where the tips come from: a warning before a dangerous move, a word about a tile that's blocking the chain, and a compliment on a record.</p>
+
+<p>העצות עצמן הן כן כללים, "אם... אז...", אבל הם יושבים מעל החישוב ולא במקומו. כל עצה נבדקה מול שופט שחושב עמוק בהרבה: מה שהמאמן אומר נכון ב-84% עד 98% מהמקרים, לפי סוג העצה.</p>
+<p>The tips themselves are rules, "if... then...", but they sit on top of the calculation, not instead of it. Every tip was checked against a judge that thinks much deeper: what the coach says is right in 84% to 98% of cases, depending on the tip.</p>
+
+<h3>רמות הקושי</h3>
+<h3>The difficulty levels</h3>
+
+<p>ברמות הקשות המנוע עובד הפוך: במקום לחפש את המהלך הכי טוב בשבילך, הוא מחפש את המשבצת הכי גרועה בשבילך.</p>
+<p>On the hard levels the engine works in reverse: instead of looking for the best move for you, it looks for the worst cell for you.</p>
+
+<tr><th>רמה</th><th>מה קורה</th></tr>
+<tr><th>Level</th><th>What happens</th></tr>
+
+<tr><td>רגיל</td><td>כל אריח במקום אקראי, כמו במקור</td></tr>
+<tr><td>Normal</td><td>Every tile in a random place, as in the original</td></tr>
+
+<tr><td>קשה</td><td>כשליש מהאריחים במקום הכי גרוע</td></tr>
+<tr><td>Hard</td><td>About a third of the tiles in the worst place</td></tr>
+
+<tr><td>מרושע</td><td>שלושה מכל ארבעה אריחים במקום הכי גרוע</td></tr>
+<tr><td>Evil</td><td>Three out of every four tiles in the worst place</td></tr>
+
+<tr><td>בלתי אפשרי</td><td>כל אריח במקום הכי גרוע, והמחשב גם בוחר אם יפול 2 או 4</td></tr>
+<tr><td>Impossible</td><td>Every tile in the worst place, and the computer also chooses 2 or 4</td></tr>
+
+<div class="head"><div class="tile xs v1024">1024</div><h2>איזה אלגוריתם לבחור</h2></div>
+<div class="head"><div class="tile xs v1024">1024</div><h2>Which algorithm to pick</h2></div>
+
+<p>אם רוצים לכתוב תוכנה שמשחקת 2048, אלה האפשרויות, מהפשוטה לחזקה:</p>
+<p>If you want to write a program that plays 2048, these are the options, from the simplest to the strongest:</p>
+
+<tr><th>שיטה</th><th>הרעיון</th><th>כמה רחוק היא מגיעה</th></tr>
+<tr><th>Method</th><th>The idea</th><th>How far it gets</th></tr>
+
+<tr><td><b>כללי אצבע</b></td><td>תנאים קבועים: "קודם למטה, אחר כך שמאלה"</td><td>256, לפעמים 512</td></tr>
+<tr><td><b>Rules of thumb</b></td><td>Fixed conditions: "first down, then left"</td><td>256, sometimes 512</td></tr>
+
+<tr><td><b>משחקים אקראיים</b></td><td>לכל כיוון משחקים אלפי משחקים באקראי ובוחרים את הממוצע הטוב</td><td>תמיד 2048, לעתים רחוקות 8192</td></tr>
+<tr><td><b>Random games</b></td><td>For each direction, play thousands of games at random and pick the best average</td><td>Always 2048, 8192 on rare occasions</td></tr>
+
+<tr><td><b>הגורל המרושע</b></td><td>חיפוש שמניח שכל אריח ייפול במקום הגרוע ביותר</td><td>כ-90% ניצחונות. פסימי מדי למשחק רגיל, אבל מושלם נגד "בלתי אפשרי"</td></tr>
+<tr><td><b>Evil fate</b></td><td>A search that assumes every tile will drop in the worst place</td><td>About 90% wins. Too pessimistic for an ordinary game, but perfect against "Impossible"</td></tr>
+
+<tr><td><b>חיפוש תוחלת</b></td><td>חיפוש שמחשב ממוצע לפי הסיכויים, עם נוסחת ניקוד שאדם כתב</td><td>32768 בחמישית עד שליש מהמשחקים. זה מה שיש ב-2049</td></tr>
+<tr><td><b>Expectation search</b></td><td>A search that averages by the chances, with a scoring formula written by a human</td><td>32768 in a fifth to a third of games. This is what 2049 has</td></tr>
+
+<tr><td><b>טבלאות שנלמדות</b></td><td>המחשב משחק מיליוני משחקים ולומד ערך לכל תבנית קטנה. בשילוב עם חיפוש: השיטה הכי חזקה</td><td>32768 ב-72%, ו-65536 לפעמים</td></tr>
+<tr><td><b>Learned tables</b></td><td>The computer plays millions of games and learns a value for each little pattern. Combined with search: the strongest method of all</td><td>32768 in 72%, and sometimes 65536</td></tr>
+
+<tr><td><b>רשתות עמוקות</b></td><td>רשת נוירונים גדולה שלומדת מהמשחק</td><td>עד כה רק 2048 עד 4096</td></tr>
+<tr><td><b>Deep networks</b></td><td>A big neural network that learns from the game</td><td>Only 2048 to 4096 so far</td></tr>
+
+<tr><td><b>פתרון מלא</b></td><td>חישוב כל מצב אפשרי, "גיל" אחרי "גיל"</td><td>מושלם, אבל רק על לוחות קטנים: <span class="ltr">3×3</span>, <span class="ltr">4×3</span></td></tr>
+<tr><td><b>Full solution</b></td><td>Working out every possible position, one "age" after another</td><td>Perfect, but only on small boards: <span class="ltr">3×3</span>, <span class="ltr">4×3</span></td></tr>
+
+<div class="note"><span class="tag">ומה עם רגרסיה?</span>
+<div class="note"><span class="tag">What about regression?</span>
+
+<p>הכי קרוב לרגרסיה כאן הן ה"טבלאות שנלמדות". הערך של לוח הוא פשוט סכום של מספרים מתוך כמה טבלאות ענק, מספר אחד לכל תבנית קטנה שמופיעה בלוח. את המספרים האלה המחשב מתקן אחרי כל מהלך, כדי שהתחזית שלו תתאים למה שקרה בפועל. זו שיטה ליניארית במהותה, והיא מנצחת עד היום את הרשתות העמוקות.</p>
+<p>The closest thing to regression here is the "learned tables". The value of a board is simply a sum of numbers out of a few giant tables, one number for each little pattern on the board. The computer corrects those numbers after every move, so that its prediction fits what really happened. It's a linear method at heart, and to this day it beats the deep networks.</p>
+
+<p>המנוע של 2049 לא משתמש בה, מסיבה פשוטה: היא דורשת שעות של אימון ומאות מגה-בייטים של טבלאות. המנוע שלנו קטן, מוכן מהשנייה הראשונה, וכבר מגיע לאריחים שרוב בני האדם לא יראו בחיים. אם פעם נרצה לפרוץ את "הקיר" של 32768, הטבלאות יחכו לנו שם.</p>
+<p>2049's engine doesn't use it, for a simple reason: it takes hours of training and hundreds of megabytes of tables. Our engine is small, ready from the first second, and already reaches tiles most people will never see. If one day we want to break through the "wall" at 32768, the tables will be waiting for us.</p>
+
+<div class="head"><div class="tile xs v2048">2048</div><h2>האם נפתור את 2048?</h2></div>
+<div class="head"><div class="tile xs v2048">2048</div><h2>Will 2048 ever be solved?</h2></div>
+
+<p>תלוי מה זה "לפתור". יש שלוש שאלות שונות, ולכל אחת תשובה אחרת:</p>
+<p>That depends what "solved" means. There are three different questions, each with its own answer:</p>
+
+<div><span class="q v2">לנצח תמיד?</span>
+<div><span class="q v2">Win every time?</span>
+
+<p><b>כנראה שלא, אבל אף אחד לא יודע בוודאות.</b> הוכח שאפשר לנצח בסיכוי של לפחות <span class="ltr">99.969%</span>. מה שחסר הוא ההוכחה ההפוכה: שמחשב מרושע יכול לעצור כל שחקן לפני 2048. אם מישהו יוכיח את זה, נדע שגם במשחק הרגיל אי אפשר לנצח ב-100%.</p></div>
+<p><b>Probably not, but nobody knows for sure.</b> It's been proved that you can win with a chance of at least <span class="ltr">99.969%</span>. What's missing is the opposite proof: that an evil computer can stop any player before 2048. If someone proves that, we'll know that even the ordinary game can't be won 100% of the time.</p></div>
+
+<div><span class="q v16">לדעת את הסיכוי המדויק?</span>
+<div><span class="q v16">Know the exact chance?</span>
+
+<p><b>אפשרי, כנראה, עם הרבה כוח מחשוב.</b> כדי לחשב אותו צריך רק לוחות שבהם כל האריחים קטנים מ-2048. לפי הערכה גסה שלנו, אלה בערך פי כמה מאות מהטריליון של לוח <span class="ltr">4×3</span>. זה המון, אבל זה אותו סוג חישוב, באותו טריק של "גיל". מישהו עוד יעשה את זה.</p></div>
+<p><b>Possible, probably, with a lot of computing power.</b> To work it out you only need the boards where every tile is smaller than 2048. By our own rough estimate, that's a few hundred times the trillion of the <span class="ltr">4×3</span> board. It's a lot, but it's the same kind of calculation, with the same "age" trick. Someone will get there.</p></div>
+
+<div><span class="q vbig">לפתור את כל המשחק?</span>
+<div><span class="q vbig">Solve the whole game?</span>
+
+<p><b>רחוק מאוד.</b> המשחק המלא, עד 131072, גדול בערך פי מיליונים מהטריליון של <span class="ltr">4×3</span>. גם זו הערכה גסה שלנו, אבל אין כרגע שום דרך שנראית באופק. וגם התוכנות הכי חזקות מגיעות ל-65536 רק במשחק אחד מכמה אלפים.</p></div>
+<p><b>A long way off.</b> The full game, up to 131072, is something like millions of times the trillion of <span class="ltr">4×3</span>. That's our rough estimate too, but right now there's no way in sight. Even the strongest programs reach 65536 in only one game out of several thousand.</p></div>
+
+<p class="pull">2048 הוא אחד המשחקים הנדירים שבהם המחשבים כבר מזמן משחקים טוב יותר מכל אדם, ובכל זאת אף אחד לא יודע לענות על השאלה הכי פשוטה עליו.</p>
+<p class="pull">2048 is one of those rare games where computers have long played better than any human, and yet nobody can answer the simplest question about it.</p>
+
+<p>מה זה אומר עלינו? שבכל פעם שאתה מגיע ל-2048 ניצחת משחק שמתמטיקאים עדיין לא סגרו. ושבכל פעם שהפסדת, אולי זה לא היה באשמתך.</p>
+<p>So what does that say about us? That every time you reach 2048, you've won a game mathematicians still haven't closed. And that every time you lost, maybe it wasn't your fault.</p>
+
+<div class="head"><div class="tile xs vbig">4096</div><h2>מקורות</h2></div>
+<div class="head"><div class="tile xs vbig">4096</div><h2>Sources</h2></div>
+
+<p>הקישורים פתוחים רק עם חיבור לאינטרנט. כל מה שמסומן "בדקנו בעצמנו" נמדד בסימולציות של 2049.</p>
+<p>The links need an internet connection. Everything marked "We checked" was measured in 2049's own simulations.</p>
+
+<li>Computational bounds for the 2048 game <span class="yr">(2023)</span> - <a href="https://arxiv.org/abs/2303.07266">arXiv 2303.07266</a>. הסיכוי לנצח לפחות 99.969%, ו-256 מובטח.</li>
+<li>Computational bounds for the 2048 game <span class="yr">(2023)</span> - <a href="https://arxiv.org/abs/2303.07266">arXiv 2303.07266</a>. A winning chance of at least 99.969%, and 256 guaranteed.</li>
+
+<li>Strongly Solving 2048 4x3 <span class="yr">(2025)</span> - <a href="https://arxiv.org/abs/2510.04580">arXiv 2510.04580</a>. הפתרון המלא של <span class="ltr">4×3</span>, ספירת המצבים, הטריק של הגיל.</li>
+<li>Strongly Solving 2048 4x3 <span class="yr">(2025)</span> - <a href="https://arxiv.org/abs/2510.04580">arXiv 2510.04580</a>. The full solution of <span class="ltr">4×3</span>, the count of positions, the age trick.</li>
+
+<li>On the Complexity of Slide-and-Merge Games <span class="yr">(ינואר 2015)</span> - <a href="https://arxiv.org/abs/1501.03837">arXiv 1501.03837</a>. ההוכחה הראשונה ש-2048 הוא NP-קשה.</li>
+<li>On the Complexity of Slide-and-Merge Games <span class="yr">(January 2015)</span> - <a href="https://arxiv.org/abs/1501.03837">arXiv 1501.03837</a>. The first proof that 2048 is NP-hard.</li>
+
+<li>Threes!, Fives, 1024!, and 2048 are Hard <span class="yr">(מאי 2015)</span> - <a href="https://arxiv.org/abs/1505.04274">arXiv 1505.04274</a>.</li>
+<li>Threes!, Fives, 1024!, and 2048 are Hard <span class="yr">(May 2015)</span> - <a href="https://arxiv.org/abs/1505.04274">arXiv 1505.04274</a>.</li>
+
+<li>2048 is (PSPACE) Hard, but Sometimes Easy <span class="yr">(2014)</span> - <a href="https://arxiv.org/abs/1408.6315">arXiv 1408.6315</a>. הטענה השנויה במחלוקת.</li>
+<li>2048 is (PSPACE) Hard, but Sometimes Easy <span class="yr">(2014)</span> - <a href="https://arxiv.org/abs/1408.6315">arXiv 1408.6315</a>. The disputed claim.</li>
+
+<li>Analysis of the Game "2048" and its Generalization in Higher Dimensions <span class="yr">(2018)</span> - <a href="https://arxiv.org/abs/1804.07393">arXiv 1804.07393</a>. האריח הגדול ביותר בכל גודל לוח.</li>
+<li>Analysis of the Game "2048" and its Generalization in Higher Dimensions <span class="yr">(2018)</span> - <a href="https://arxiv.org/abs/1804.07393">arXiv 1804.07393</a>. The biggest tile on a board of any size.</li>
+
+<li>Multi-Stage Temporal Difference Learning for 2048-like Games <span class="yr">(2016)</span> - <a href="https://arxiv.org/abs/1606.07374">arXiv 1606.07374</a>. 65536 לראשונה.</li>
+<li>Multi-Stage Temporal Difference Learning for 2048-like Games <span class="yr">(2016)</span> - <a href="https://arxiv.org/abs/1606.07374">arXiv 1606.07374</a>. The first 65536.</li>
+
+<li>Mastering 2048 with Delayed Temporal Coherence Learning... <span class="yr">(2016)</span> - <a href="https://arxiv.org/abs/1604.05085">arXiv 1604.05085</a>. 32768 ב-70%.</li>
+<li>Mastering 2048 with Delayed Temporal Coherence Learning... <span class="yr">(2016)</span> - <a href="https://arxiv.org/abs/1604.05085">arXiv 1604.05085</a>. 32768 in 70%.</li>
+
+<li>Optimistic Temporal Difference Learning for 2048 <span class="yr">(2021)</span> - <a href="https://arxiv.org/abs/2111.11090">arXiv 2111.11090</a>. 32768 ב-72%, 65536 ב-0.02%.</li>
+<li>Optimistic Temporal Difference Learning for 2048 <span class="yr">(2021)</span> - <a href="https://arxiv.org/abs/2111.11090">arXiv 2111.11090</a>. 32768 in 72%, 65536 in 0.02%.</li>
+
+<li>2048: Reinforcement Learning in a Delayed Reward Environment <span class="yr">(2025)</span> - <a href="https://arxiv.org/abs/2507.05465">arXiv 2507.05465</a>. רשתות עמוקות, עד 4096.</li>
+<li>2048: Reinforcement Learning in a Delayed Reward Environment <span class="yr">(2025)</span> - <a href="https://arxiv.org/abs/2507.05465">arXiv 2507.05465</a>. Deep networks, up to 4096.</li>
+
+<li>What is the optimal algorithm for the game 2048? <span class="yr">(2014)</span> - <a href="https://stackoverflow.com/questions/22342854">שאלה ותשובות בפורום מתכנתים</a>. התוכנות הראשונות והתוצאות שלהן.</li>
+<li>What is the optimal algorithm for the game 2048? <span class="yr">(2014)</span> - <a href="https://stackoverflow.com/questions/22342854">Questions and answers on a programmers' forum</a>. The first programs and their results.</li>
+
+<li>Is the game 2048 always solvable? <span class="yr">(2014)</span> - <a href="https://math.stackexchange.com/questions/720726">דיון מתמטי</a>.</li>
+<li>Is the game 2048 always solvable? <span class="yr">(2014)</span> - <a href="https://math.stackexchange.com/questions/720726">A mathematical discussion</a>.</li>
+
+<li>2048 Hard <span class="yr">(2014)</span> - <a href="https://github.com/sztupy/2048-Hard">הגרסה שבה המחשב מרושע</a>.</li>
+<li>2048 Hard <span class="yr">(2014)</span> - <a href="https://github.com/sztupy/2048-Hard">The version with the evil computer</a>.</li>
+
+<li>2048 (video game) - <a href="https://en.wikipedia.org/wiki/2048_(video_game)">ערך באנציקלופדיה</a>. ההיסטוריה של המשחק.</li>
+<li>2048 (video game) - <a href="https://en.wikipedia.org/wiki/2048_(video_game)">An encyclopedia entry</a>. The history of the game.</li>
+
+<span>נכתב עבור 2049</span>
+<span>Written for 2049</span>
+
+<span>גופן: Rubik, ברישיון OFL</span>
+<span>Font: Rubik, under the OFL license</span>
+
+if (this.go) this.go.setAttribute("aria-label", "השהיה");
+if (this.go) this.go.setAttribute("aria-label", "Pause");
+
+Demo.prototype.stop = function () { this.run++; this.button(PLAY, "הפעלה"); };
+Demo.prototype.stop = function () { this.run++; this.button(PLAY, "Play"); };
+
+fn().then(function () { me.button(AGAIN, "שוב"); }, function (e) { if (!(e instanceof Over)) throw e; });
+fn().then(function () { me.button(AGAIN, "Again"); }, function (e) { if (!(e instanceof Over)) throw e; });
+
+D.button(AGAIN, "שוב");
+D.button(AGAIN, "Again");
+
+if (playing === D) { cancelAnimationFrame(raf); D.button(PLAY, "המשך"); return; }
+if (playing === D) { cancelAnimationFrame(raf); D.button(PLAY, "Continue"); return; }
+
+D.stop = function () { cancelAnimationFrame(raf); D.button(PLAY, "המשך"); };
+D.stop = function () { cancelAnimationFrame(raf); D.button(PLAY, "Continue"); };
+
+tell.textContent = "15 מהלכים, 15 חיבורים, והכול הפך לאריח אחד.";
+tell.textContent = "15 moves, 15 merges, and it all became one tile.";
+
+tell.textContent = "אין אף שני שכנים שווים. המשחק נגמר, צעד אחד לפני הסוף.";
+tell.textContent = "No two neighbors are equal. The game is over, one step short of the end.";
+
+tell.textContent = m.mg.length ? "מחליקים ומחברים: הסכום נשאר " + num(s) + "." : "מחליקים: הסכום נשאר " + num(s) + ".";
+tell.textContent = m.mg.length ? "Sliding and merging: the sum stays " + num(s) + "." : "Sliding: the sum stays " + num(s) + ".";
+
+tell.textContent = "נפל " + Math.pow(2, v) + ", והסכום עלה ל-" + num(s) + ".";
+tell.textContent = "A " + Math.pow(2, v) + " dropped, and the sum went up to " + num(s) + ".";
+
+tell.textContent = "ואם " + rows[k].dataset.n + "?";
+tell.textContent = "And if we go " + rows[k].dataset.n.toLowerCase() + "?";
+
+tell.textContent = "כל אריח שיכול ליפול, והציון של כל לוח כזה";
+tell.textContent = "Every tile that can drop, and the score of each of those boards";
+
+tell.textContent = "הממוצע הכי גבוה: " + rows[best.k].dataset.n + ". זה המהלך.";
+tell.textContent = "The highest average: " + rows[best.k].dataset.n + ". That's the move.";

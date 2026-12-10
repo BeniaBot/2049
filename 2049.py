@@ -713,7 +713,7 @@ STRINGS = {
         "update_ready":"A new version is available",
         "check_again":"Check again",
         "checking":"Checking...",
-        "visit_github":"Project page on GitHub", "article":"All about 2048 (Hebrew)",
+        "visit_github":"Project page on GitHub", "article":"All about 2048",
         "article_failed":"Couldn't open the article",
         "download_update":"Download new version",
         "version_lbl":"Version",
@@ -6167,14 +6167,16 @@ class Game:
             self.update_status = "failed"
 
     def open_article(self):
-        """The long article about 2048 and how 2049 thinks: one HTML file,
+        """The long article about 2048 and how 2049 thinks, in the game's
+        language: one HTML file (the English one: tools/article_en.py),
         everything inside it (font too), so it reads offline on any computer.
         Copied out of the exe first - the unpacked folder goes away when the
         game closes, and the browser still needs the file."""
         try:
-            dst = os.path.join(user_data_dir(), "article.html")
+            name = "article_en.html" if self.cfg.get("language") == "en" else "article.html"
+            dst = os.path.join(user_data_dir(), name)
             import shutil
-            shutil.copyfile(resource_path("article.html"), dst)
+            shutil.copyfile(resource_path(name), dst)
         except Exception:
             self.toast = [self.L("article_failed"), 160]
             return

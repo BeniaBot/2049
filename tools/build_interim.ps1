@@ -37,6 +37,7 @@ $a = @('-m','PyInstaller','--noconfirm','--onefile','--windowed','--name','2049'
        '--add-data',"$src\icon_256.png;.",'--add-data',"$src\avatar.png;.",'--add-data',"$src\pilot_icon.png;.",'--add-data',"$src\article.html;.",
        '--distpath',"$src\dist",'--workpath',$work,'--specpath',$work)
 # Start-Process joins its arguments with spaces and quotes nothing: the space in the name needs quotes
+if (Test-Path "$src\article_en.html") { $a += @('--add-data',"$src\article_en.html;.") }   # not in older releases
 if (Test-Path "$src\2049 Pilot.exe") { $a += @('--add-binary',"`"$src\2049 Pilot.exe;.`"") }
 $a += $py
 $log = Join-Path $out 'pyinstaller.log'

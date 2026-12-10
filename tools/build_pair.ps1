@@ -25,6 +25,7 @@ function Build([string]$src, [string]$dest) {
             '--distpath',"$src\dist",'--workpath',$work,'--specpath',$work)
   # the standalone pilot (its own window), packed when it is here
   # Start-Process joins its arguments with spaces and quotes nothing: the space in the name needs quotes
+  if (Test-Path "$src\article_en.html") { $args += @('--add-data',"$src\article_en.html;.") }   # not in older releases
   if (Test-Path "$src\2049 Pilot.exe") { $args += @('--add-binary',"`"$src\2049 Pilot.exe;.`"") }
   $args += "$src\2049.py"
   $log = Join-Path $dest 'pyinstaller.log'

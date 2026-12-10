@@ -5,7 +5,7 @@
 "use strict";
 const CACHE = "2049-v1.9.2";
 const SHELL = ["./", "index.html", "brain2049.js?v=1.9.2", "puzzles2049.js?v=1.9.2", "avatar.png", "icon_64.png",
-               "icon_256.png", "icon_512.png", "manifest.webmanifest", "article.html"];
+               "icon_256.png", "icon_512.png", "manifest.webmanifest", "article.html", "article_en.html"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

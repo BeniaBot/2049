@@ -1995,6 +1995,19 @@ class TestGameFlow(unittest.TestCase):
             b = tuple(nb)
         self.assertEqual(max(b), 17)
 
+    def test_the_english_article_is_the_hebrew_one_translated(self):
+        """article_en.html is made from article.html (tools/article_en.py):
+        every line has its English, and the page is not out of date."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("article_en", os.path.join(_HERE, "tools", "article_en.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        page, missing = m.build()
+        self.assertEqual(missing, [], "no English yet in tools/article_en.txt")
+        self.assertIsNone(m.HEBREW.search(page))
+        with open(os.path.join(_HERE, "article_en.html"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), page, "run tools/article_en.py")
+
     def test_the_article_opens_from_settings_and_needs_nothing_outside(self):
         # one HTML file, the font inside it - it reads offline anywhere; it is
         # copied out of the exe (the unpacked folder goes when the game closes)
@@ -2029,6 +2042,13 @@ class TestGameFlow(unittest.TestCase):
             self.press(pygame.MOUSEBUTTONDOWN, gm.s_article.rect.center)
             self.assertEqual(launched[0][:3], ["pilot.exe", "--article", os.path.join(tmp, "article.html")])
             self.assertEqual(len(opened), 1)                     # not the browser as well
+            # in English: the English article
+            was = gm.cfg["language"]
+            gm.cfg["language"] = "en"
+            gm._force_draw = True; gm.frame(1 / 60)
+            self.press(pygame.MOUSEBUTTONDOWN, gm.s_article.rect.center)
+            gm.cfg["language"] = was
+            self.assertEqual(launched[-1][:3], ["pilot.exe", "--article", os.path.join(tmp, "article_en.html")])
             subprocess.Popen = real_popen
             gm.update_status = "update"; gm.update_available = "9.9.9"
             gm._force_draw = True; gm.frame(1 / 60)

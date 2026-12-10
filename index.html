@@ -464,7 +464,7 @@ en: {
   live_title:"Live record", live_detail:"Tap - jumps to a ready board a few moves before the big tile (the score matches)",
   click_to_set:"Click a box, then press any key. Backspace clears.",
   click_to_set_touch:"Tap a box and pick a hidden screen corner.",
-  visit_github:"Project page on GitHub", article:"All about 2048 (Hebrew)", opened_by:"Developed by",
+  visit_github:"Project page on GitHub", article:"All about 2048", opened_by:"Developed by",
   confess_title:"One moment...", confess_body:"To save cheat settings, you must admit:",
   confess_line:"\"I cheat because I'm not good enough\"", confess_yes:"I admit it", confess_no:"Never!",
   confess_rejected:"Back to practice then. Settings not saved.",
@@ -1568,7 +1568,7 @@ class Game{
       <div class="fullcard"><div class="ft">${L("web_full_title")}</div><div class="fx">${L("web_full_text")}</div>
         <a class="btn accent fdl" href="https://github.com/BeniaBot/2049/releases/latest" target="_blank" rel="noopener">${L("download")}</a></div>
       <div class="aboutcard"><div class="ghrow"><a class="ghbtn" href="https://github.com/BeniaBot/2049" target="_blank" rel="noopener">${L("visit_github")}</a>
-        <a class="ghbtn" href="article.html" target="_blank" rel="noopener">${L("article")}</a></div>
+        <a class="ghbtn" href="${this.isRTL()?"article.html":"article_en.html"}" target="_blank" rel="noopener">${L("article")}</a></div>
         <div class="byline">${L("opened_by")} <img src="avatar.png" alt=""><a href="https://github.com/BeniaBot" target="_blank" rel="noopener">BeniaBot</a></div></div>
       <div class="ver">v${APP_VERSION}</div></div>`;
     this.app.innerHTML=h;
