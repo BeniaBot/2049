@@ -143,11 +143,14 @@ def lucky_moves(b, n, target, k):
 
 def sure_puzzle(b, n, target, kmax=3):
     """(k, the one first move) if b is a 'sure' puzzle: exactly one first
-    move is sure within k, and nothing is sure sooner. Else None."""
+    move is sure within k, nothing is sure sooner, and not even the luckiest
+    tiles make it sooner ("in 3 moves" that a lucky 4 makes in 2 reads as a
+    mistake). Else None."""
     for k in range(1, kmax + 1):
         ws = sure_moves(b, n, target, k)
         if ws:
-            return (k, ws[0]) if len(ws) == 1 and k >= 2 else None
+            good = len(ws) == 1 and k >= 2 and not lucky_moves(b, n, target, k - 1)
+            return (k, ws[0]) if good else None
     return None
 
 
@@ -365,7 +368,8 @@ def merge(files, show=False, seed=2049):
             pool += [json.loads(l) for l in f if l.strip()]
     for p in pool:
         p["b"] = tuple(p["b"])
-    spool = [p for p in pool if p.get("sure")]
+    spool = [p for p in pool if p.get("sure")       # (a find from before a rule was added is checked again)
+             and sure_puzzle(p["b"], n, p["target"]) == (p["k"], p["sol"][0])]
     pool = [p for p in pool if not p.get("sure")]
     pool.sort(key=lambda p: -p["q"])
     want = {(k, s): c for k, c0, c1 in PLAN for s, c in ((0, c0), (1, c1))}

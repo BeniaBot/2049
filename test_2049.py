@@ -1491,6 +1491,21 @@ class TestGameFlow(unittest.TestCase):
                 gm.leave_puzzles()
             gm.cfg["puzzles_solved"], gm.cfg["puzzle_at"] = saved_cfg
 
+    def test_no_puzzle_can_be_made_in_fewer_moves(self):
+        """ "In 3 moves" means 3: by no moves, and by no luck with the tiles,
+        is a puzzle's goal made sooner."""
+        sys.path.insert(0, os.path.join(_HERE, "tools"))
+        import make_puzzles as M
+        for i, p in enumerate(g.PUZZLES):
+            b = tuple(v.bit_length() - 1 if v else 0 for v in p["board"])
+            t, k = p["target"].bit_length() - 1, p["moves"]
+            name = "puzzle %d (%s)" % (i + 1, p["level"])
+            if p.get("sure"):
+                self.assertEqual(M.lucky_moves(b, 4, t, k - 1), [], name)
+            else:
+                self.assertEqual(M.shortest(b, 4, t, k, p["spawn"]), k, name)
+                self.assertEqual(len(M.solutions(b, 4, t, k, p["spawn"])), 1, name)
+
     def test_every_puzzle_solves_in_the_game(self):
         """Each puzzle's one solution makes its goal in the game itself; in a
         puzzle 'like the real game' the new tiles fall where the generator
