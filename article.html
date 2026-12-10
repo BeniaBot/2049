@@ -23,6 +23,7 @@
   --line: #e7dfd2;
   --t2: #eee4da; --t4: #ede0c8; --t8: #f2b179; --t16: #f59563; --t32: #f67c5f; --t64: #f65e3b;
   --t128: #edcf72; --t256: #edcc61; --t512: #edc850; --t1024: #edc53f; --t2048: #edc22e; --tbig: #3c3a32;
+  --t4096: #14644a; --t8192: #1a58a0; --t16384: #582c9c; --t32768: #3e187a; --t65536: #280c52; --t131072: #121014;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -162,6 +163,75 @@ td.num { white-space: nowrap; direction: ltr; unicode-bidi: isolate; text-align:
 footer { margin: 40px 0 0; padding: 26px 0 50px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px;
   display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 
+/* ---------- live demos: nothing runs until the button is pressed ---------- */
+.v4096 { background: var(--t4096); color: #f9f6f2; } .v8192 { background: var(--t8192); color: #f9f6f2; }
+.v16384 { background: var(--t16384); color: #f9f6f2; } .v32768 { background: var(--t32768); color: #f9f6f2; }
+.v65536 { background: var(--t65536); color: #f9f6f2; } .v131072 { background: var(--t131072); color: #f9f6f2; }
+.live { --c: 66px; --g: 7px; margin: 24px 0; display: grid; grid-template-columns: auto 1fr; gap: 12px 30px; align-items: center; }
+.live .board { grid-template-columns: repeat(4, var(--c)); grid-auto-rows: var(--c); gap: var(--g); padding: var(--g); }
+.live .board span { font-size: calc(var(--c) * .4); } .live .board span.m { font-size: calc(var(--c) * .27); }
+.live .board span.xs { font-size: calc(var(--c) * .22); }
+.live .stage { position: relative; width: max-content; border-radius: 10px; }
+.live canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 10px; }
+.live .go { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: rgba(90, 74, 60, .18); border-radius: 10px;
+  display: grid; place-items: center; cursor: pointer; font: inherit; transition: background .2s, opacity .25s; }
+.live .go span { display: flex; align-items: center; gap: 10px; background: #4a4139; color: #fffaf0; font-weight: 600; font-size: 19px;
+  line-height: 1; border-radius: 999px; padding: 14px 22px 14px 26px; box-shadow: 0 6px 20px rgba(60, 48, 38, .32); transition: transform .18s; }
+.live .go svg { width: 17px; height: 17px; fill: var(--t2048); }
+.live .go:hover span, .live .go:focus-visible span { transform: scale(1.06); }
+.live .go:focus-visible { outline: 3px solid var(--t2048); outline-offset: 3px; }
+.live.on .go { opacity: 0; background: none; } .live.on .go:focus-visible { opacity: 1; background: none; }
+.live.on .go:focus-visible span { display: none; }
+.live .say { min-width: 0; }
+.live .say h4 { font-size: 21px; line-height: 1.35; margin: 0; font-weight: 600; color: #4a4139; }
+.live .say p { margin: 4px 0 0; font-size: 16px; line-height: 1.6; color: var(--soft); }
+.live .num { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
+.live .num b { font-size: 44px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
+.live .num i { font-style: normal; color: var(--muted); font-size: 16px; }
+.live .num em { font-style: normal; font-weight: 700; font-size: 22px; color: #e0792f; direction: ltr; opacity: 0; }
+.live .num em.hit { animation: hit 1s; }
+@keyframes hit { 0% { opacity: 0; transform: translateY(8px); } 20%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.live .num.beat b { animation: beat .4s; }
+@keyframes beat { 40% { transform: scale(1.14); color: #e0792f; } }
+.live .tell { min-height: 1.6em; margin-top: 8px; }
+.live.done .go { background: none; align-items: end; padding-bottom: calc(var(--c) * .55); }
+.live.done:not(.big) .go { background: rgba(90, 74, 60, .18); align-items: center; padding-bottom: 0; }
+.live .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.live .bar i { display: block; height: 100%; width: 0; border-radius: 3px;
+  background: linear-gradient(to left, var(--t8), var(--t32), var(--t2048), var(--t4096), var(--t8192), var(--t16384), var(--t131072)); background-size: var(--w, 100%) 100%; background-position: right; background-repeat: no-repeat; }
+.live .marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.live .marks button { font: inherit; font-size: 14px; font-weight: 700; line-height: 1; border: 0; border-radius: 7px; padding: 9px 12px;
+  cursor: pointer; opacity: .32; transition: opacity .3s, transform .2s; }
+.live .marks button:hover { opacity: .7; } .live .marks button.got { opacity: 1; }
+.live .marks button.now { animation: beat2 .6s; }
+@keyframes beat2 { 40% { transform: scale(1.25); } }
+.live .marks button:focus-visible, .live .pick button:focus-visible { outline: 3px solid var(--t2048); outline-offset: 2px; }
+.live.won .stage { animation: won 2.6s ease-out; }
+@keyframes won { 0% { box-shadow: 0 0 0 0 rgba(237, 194, 46, .9); } 35% { box-shadow: 0 0 46px 14px rgba(237, 194, 46, .75); }
+  100% { box-shadow: 0 0 60px 30px rgba(237, 194, 46, 0); } }
+.live .pick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.live .pick button { font: inherit; font-size: 17px; font-weight: 600; border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer;
+  color: var(--soft); display: flex; align-items: center; gap: 9px; box-shadow: 0 3px 0 rgba(119, 110, 101, .22); transition: transform .12s; }
+.live .pick button:hover { transform: translateY(-2px); }
+.live .pick button b { font-size: 21px; color: inherit; }
+.live .ways { display: grid; grid-template-columns: auto 1fr auto; gap: 9px 12px; align-items: center; margin-top: 14px; font-size: 16px; }
+.live .ways > div { display: contents; }
+.live .ways .d { font-weight: 500; white-space: nowrap; }
+.live .ways .t { height: 14px; border-radius: 7px; background: #efe7da; overflow: hidden; }
+.live .ways .t i { display: block; height: 100%; width: 0; border-radius: 7px; background: var(--t8); transition: background .3s; }
+.live .ways .s { font-weight: 700; min-width: 2.4em; text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
+.live .ways .best .d, .live .ways .best .s { color: #b3541e; } .live .ways .best .t i { background: var(--t32); }
+.live .ways .best .d { font-weight: 700; }
+.live.small { --c: 52px; --g: 6px; }
+.live.big { --c: 76px; --g: 8px; }
+@media (max-width: 640px) {
+  .live, .live.big { --c: min(66px, calc((100vw - 84px) / 4)); grid-template-columns: 1fr; justify-items: start; }
+  .live.small { --c: 44px; }
+  .live .say, .live .bar, .live .marks { width: 100%; }
+  .live .marks button { padding: 8px 9px; font-size: 13px; }
+}
+@media print { .live .go, .live .marks, .live .bar, .live .pick, .live .num { display: none; } }
+
 @media (max-width: 640px) {
   body { font-size: 17px; }
   .hero { grid-template-columns: 1fr; padding-top: 40px; }
@@ -232,6 +302,22 @@ footer { margin: 40px 0 0; padding: 26px 0 50px; border-top: 1px solid var(--lin
   <p>אחרי כל מהלך נופל אריח חדש במשבצת פנויה אקראית: <b>2</b> בתשעים אחוז מהפעמים, <b>4</b> בעשרה. ומזה יוצא חוק קטן, שכמעט אף שחקן לא שם אליו לב:</p>
   <p class="pull">סכום כל האריחים על הלוח לא משתנה כשמחליקים. הוא גדל רק כשנופל אריח חדש, וכל פעם ב-2 או ב-4.</p>
   <p>חיבור של שני אריחים לא משנה את הסכום (<span class="ltr">1024 + 1024 = 2048</span>). לכן הסכום הוא מעין "גיל" של הלוח: הוא סופר כמה אריחים נפלו עד עכשיו. בממוצע, כל מהלך מוסיף <span class="ltr">2.2</span>.</p>
+  <figure class="live" data-demo="age">
+    <div class="stage">
+      <div class="board" aria-label="לוח שסכום האריחים בו 100">
+        <span class="v2">2</span><span></span><span></span><span class="v2">2</span>
+        <span class="v2">2</span><span class="v4">4</span><span></span><span class="v2">2</span>
+        <span class="v4">4</span><span class="v8">8</span><span class="v8">8</span><span class="v4">4</span>
+        <span class="v32">32</span><span class="v16">16</span><span class="v8">8</span><span class="v8">8</span>
+      </div>
+      <button class="go" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1l13 7-13 7z"/></svg>הפעלה</span></button>
+    </div>
+    <figcaption class="say">
+      <h4>הסכום לא זז, עד שנופל אריח</h4>
+      <div class="num"><b>100</b><i>סכום הלוח</i><em></em></div>
+      <p class="tell" aria-live="polite"></p>
+    </figcaption>
+  </figure>
   <div class="lab"><span class="tag">בדקנו בעצמנו</span>
     <p>ב-2,000 משחקים מדומים, סכום האריחים בסוף המשחק חלקי מספר המהלכים יצא <span class="ltr">2.2</span> בדיוק.</p>
     <p>ומכאן מסקנה שאפשר לבדוק: כדי שיופיע אריח 2048 הסכום חייב להגיע לפחות ל-2048, כלומר <b>צריך לפחות כ-930 מהלכים</b>. המנוע שלנו הגיע ל-2048 הראשון אחרי 946 מהלכים במשחק הקצר ביותר, ו-973 בממוצע.</p>
@@ -244,17 +330,22 @@ footer { margin: 40px 0 0; padding: 26px 0 50px; border-top: 1px solid var(--lin
 <section id="s8">
   <div class="head"><div class="tile v8">8</div><h2>האריח הגדול ביותר</h2></div>
   <p>על לוח של 16 משבצות האריח הגדול ביותר האפשרי הוא <b>131072</b> (<span class="ltr">2<sup>17</sup></span>). כדי לבנות אותו, הלוח צריך להיות כמעט מלא. למשל ב"מדרגות" יורדות: 65536, 32768 וכן הלאה עד 4, וכשבמשבצת האחרונה נופל דווקא <b>4</b>, אפשר לחבר הכול, שלב אחר שלב, לאריח אחד.</p>
-  <div class="boards">
-    <figure class="fig">
+  <figure class="live small" data-demo="stairs">
+    <div class="stage">
       <div class="board" aria-label="לוח מדרגות לקראת 131072">
-        <span class="vbig xs">65536</span><span class="vbig xs">32768</span><span class="vbig xs">16384</span><span class="vbig m">8192</span>
-        <span class="v512 m">512</span><span class="v1024 m">1024</span><span class="v2048 m">2048</span><span class="vbig m">4096</span>
-        <span class="v256 m">256</span><span class="v128 m">128</span><span class="v64">64</span><span class="v32">32</span>
+        <span class="v65536 xs">65536</span><span class="v32768 xs">32768</span><span class="v16384 xs">16384</span><span class="v8192 m">8192</span>
+        <span class="v512">512</span><span class="v1024 m">1024</span><span class="v2048 m">2048</span><span class="v4096 m">4096</span>
+        <span class="v256">256</span><span class="v128">128</span><span class="v64">64</span><span class="v32">32</span>
         <span class="hot"></span><span class="v4">4</span><span class="v8">8</span><span class="v16">16</span>
       </div>
-      <figcaption>למשל, מדרגות לקראת 131072. אם במשבצת המסומנת נופל 4, אפשר לחבר את כל הלוח לאריח אחד. אם נופל 2, זה כבר לא יקרה.</figcaption>
-    </figure>
-  </div>
+    </div>
+    <figcaption class="say">
+      <h4>הכול תלוי באריח אחד</h4>
+      <p>נשארה משבצת אחת. מה ייפול בה?</p>
+      <div class="pick"><button class="v4" type="button" value="4">נפל <b>4</b></button><button class="v2" type="button" value="2">נפל <b>2</b></button></div>
+      <p class="tell" aria-live="polite"></p>
+    </figcaption>
+  </figure>
   <p>החשבון פשוט: סכום כל המדרגות מ-4 עד 65536 הוא <span class="ltr">131068</span>, וחסרים בדיוק 4 כדי להגיע ל-131072. 262144 בלתי אפשרי, כי אין מספיק משבצות לבנות אליו מדרגות. ב-2018 הוכח הכלל לכל גודל לוח: על לוח של <i>n</i> משבצות האריח הגדול ביותר הוא <span class="ltr">2<sup>n+1</sup></span>.</p>
   <h3>ואפשר באמת להגיע לשם?</h3>
   <p>לוח מדרגות על הנייר זה דבר אחד. השאלה האמיתית היא אם אפשר להגיע אליו במהלכים של המשחק עצמו. ואפשר: המדרגות נבנות מהסוף להתחלה, קצת כמו במגדלי האנוי. כל מדרגה נבנית בעזרת המשבצות שאחריה, והמדרגות הגדולות, שכבר במקומן, לא זזות, כי השורות שלהן מלאות. משבצת פנויה אחת מספיקה ל-4, שתיים ל-8, וכל משבצת נוספת מכפילה את מה שאפשר לבנות.</p>
@@ -263,6 +354,24 @@ footer { margin: 40px 0 0; padding: 26px 0 50px; border-top: 1px solid var(--lin
     <p>נתנו למחשב לבחור את המזל: איפה ייפול כל אריח, ואם יהיה 2 או 4. הוא מצא משחק שלם, מתחילתו ועד 131072, ב-<span class="ltr">32,925</span> מהלכים. 65536 הראשון הופיע באמצע הדרך, במהלך <span class="ltr">16,482</span>.</p>
     <p>כמעט כל אריח שבחר היה 4 (<span class="ltr">32,637</span> מהם), כי כך הדרך קצרה יותר. אחר כך עברנו שוב על כל המהלכים, אחד אחד, לפי חוקי המשחק. כולם חוקיים.</p>
   </div>
+  <figure class="live big" data-demo="game">
+    <div class="stage">
+      <div class="board" aria-label="הלוח בתחילת המשחק">
+        <span class="v2">2</span><span class="v2">2</span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <button class="go" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1l13 7-13 7z"/></svg>הפעלה</span></button>
+    </div>
+    <figcaption class="say">
+      <h4>המשחק שהגיע ל-131072</h4>
+      <p>כל המהלכים, מהראשון ועד האחרון. ההילוך מהיר, ומאט ברגעים החשובים.</p>
+      <div class="num"><b>0</b><i>מהלכים</i></div>
+    </figcaption>
+    <div class="bar"><i></i></div>
+    <div class="marks" role="group" aria-label="קפיצה לרגע שבו נוצר האריח"><button class="v2048" type="button" value="2048">2048</button><button class="v4096" type="button" value="4096">4096</button><button class="v8192" type="button" value="8192">8192</button><button class="v16384" type="button" value="16384">16384</button><button class="v32768" type="button" value="32768">32768</button><button class="v65536" type="button" value="65536">65536</button><button class="v131072" type="button" value="131072">131072</button></div>
+  </figure>
 </section>
 
 <!-- ============================================================ 16 -->
@@ -380,6 +489,24 @@ footer { margin: 40px 0 0; padding: 26px 0 50px; border-top: 1px solid var(--lin
     <p class="lvl-label">בקצה כל ענף: נוסחת ניקוד, והתשובה עולה חזרה עד למעלה</p>
   </div>
 
+  <figure class="live" data-demo="think">
+    <div class="stage">
+      <div class="board" aria-label="לוח באמצע משחק">
+        <span></span><span></span><span></span><span class="v2">2</span>
+        <span></span><span class="v4">4</span><span></span><span></span>
+        <span class="v4">4</span><span class="v32">32</span><span class="v8">8</span><span class="v2">2</span>
+        <span class="v128">128</span><span class="v32">32</span><span class="v16">16</span><span class="v4">4</span>
+      </div>
+      <button class="go" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1l13 7-13 7z"/></svg>הפעלה</span></button>
+    </div>
+    <figcaption class="say">
+      <h4>לראות אותו חושב</h4>
+      <p>כאן הוא מביט מהלך אחד קדימה. במשחק, כמה וכמה.</p>
+      <div class="ways"><div data-d="2" data-n="למעלה"><span class="d">למעלה</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="0" data-n="שמאלה"><span class="d">שמאלה</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="1" data-n="ימינה"><span class="d">ימינה</span><span class="t"><i></i></span><span class="s"></span></div><div data-d="3" data-n="למטה"><span class="d">למטה</span><span class="t"><i></i></span><span class="s"></span></div></div>
+      <p class="tell" aria-live="polite"></p>
+    </figcaption>
+  </figure>
+
   <div class="note"><span class="tag">עץ החלטה או עץ חיפוש?</span>
     <p>בלמידת מכונה יש "עץ החלטה": סדרת תנאים כמו "אם X גדול מ-5", שנלמדת מתוך נתונים. העץ שלנו הוא <b>עץ חיפוש</b>: הוא נבנה מחדש בכל מהלך, ישר מחוקי המשחק, וכל ענף בו הוא עתיד אפשרי עם הסיכוי שלו. שום דבר בו לא נלמד מראש.</p>
   </div>
@@ -490,6 +617,364 @@ footer { margin: 40px 0 0; padding: 26px 0 50px; border-top: 1px solid var(--lin
   window.addEventListener("scroll", upd, { passive: true });
   window.addEventListener("resize", upd);
   upd();
+})();
+</script>
+<script type="text/plain" id="game131072">BkRISEhITAcBHlxeYkxMSE5MTExtYkxMTF5pXhleTExcSE5oak5eTAQFFF5VUkxMTC1aXm1iTH1aXlVVYX1aBTMACDEACwgABSAGVWleTExMDhAQaWJZVmF9VlVVVVFRUVFVXgRBADpAAAUyAn1uFyAHfXltfkxZfgcQBnl6emJZVgY4AAQBBnV2UmJRVQT1AQFeBGIAd4ABARIEcwAEYQVubnpiaQRKBn56Yn1+FitBBWJ9amJ9BDEAFSECfVYJEBVhYn5RUVVSUVFRcH5RUVFidGJkIlEGgwIDTlVaCNsDAO8BgwIEcH5RYQXZBQJeXgdJAWl0hQMABEIBYhpiAB/DAQR5YVlWHeMBAAYBAAQKAAgQAAYICmRqaGJoaHRiYVUEhAIDZE5eB+0DAPQDhQQMIlERUWJMaF5MaV5ZOcYDAMEBiAYEFVIkXhvjAQBkiQcAO0ABagUyAA0wAA5gA1FRUQ4QBXR+ZGpoBAwGaGxsfHxkBEEABf8HAIQIiQgCEkwEhgQEbW5ubvcBlRIAhAKEBAFkOswKAMUBgQIAB4EBAHKAAQRsbGhiBEEAPkADYnRiCBgAFCADdH50BTwAB/ABAAYYAAQBBnx+fmxsaAX0AQAFhggAhBCOEAFuCYYIAX32B4UIAT4IhQgBZAWEBwD6A4YMAnpmBPYBAPoBlB4BYhqgBQBfgAEBfASAAwpRYmJoYlFwcnpuMsABBnR+UWh6bhpgAnRqDjAOfH5qeXl+bGxseXx1fjkEgggAkCCVIAJ5fgqNGAYoXkweXGn1D4cQATkHgQEGVRJ0YmlW9AeIGAI+fAaBCAAGggYABfEHA2FVUgUIAAQFAASXAQAFHQdoaGZRUTBm0wOBBAAInjwAGeEDAOMBgQIBLgb0AQA4wgQAP4sfByxseG41Yng6QQAExQsAHiAABBEADhAOdX58dXxxfnx8fCw8NT6OQKJACXxxcXx1fmx1dQUcDXV1NXV+bDxselFRUX4GjSADYVVSBqs/AAaaHwDsH4wgAnV1CYYQBHB+KVbmD4UQABCzcAFsBJMQAXgI+gsAB/wLABD0CwDdA4QMAIQEiBgBfAXHBwJRfneDBwCJA4ocBFFiYnQEgwEA9QGDBgQobjliDJscAHKEBwAIQQA0QAF1BBsGbHxobHp+F+cPABAQAAd4CXV1dXFxcXF1cgqtcAEI</script>
+<script>
+/* the live demos: real moves by the game's own rules, drawn on a canvas that is
+   made only when a button is pressed - until then not one line of this runs on */
+(function () {
+  var COL = ["", "#eee4da", "#ede0c8", "#f2b179", "#f59563", "#f67c5f", "#f65e3b", "#edcf72", "#edcc61", "#edc850", "#edc53f", "#edc22e",
+    "#14644a", "#1a58a0", "#582c9c", "#3e187a", "#280c52", "#121014"];
+  var GLOW = { 12: "80,196,150", 13: "112,176,255", 14: "184,138,255", 15: "166,110,255", 16: "196,120,255", 17: "226,170,255" };
+  var LEFT = 0, RIGHT = 1, UP = 2, DOWN = 3;
+  var PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1l13 7-13 7z"/></svg>';
+  var AGAIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2V0l4.4 3.6L8 7.2V4.8a4 4 0 1 0 4 4h2.6A6.6 6.6 0 1 1 8 2.2z"/></svg>';
+  var log2 = function (v) { return v ? Math.round(Math.log2(v)) : 0; };
+  var num = function (n) { return n.toLocaleString("en-US"); };
+
+  function cell(d, l, k) {          // line l, k-th cell from the wall the tiles slide to
+    return d === LEFT ? l * 4 + k : d === RIGHT ? l * 4 + 3 - k : d === UP ? k * 4 + l : (3 - k) * 4 + l;
+  }
+  function slide(b, d) {
+    var nb = new Array(16).fill(0), acts = [], mg = [], moved = false;
+    for (var l = 0; l < 4; l++) {
+      var w = 0, open = -1;
+      for (var k = 0; k < 4; k++) {
+        var i = cell(d, l, k), v = b[i], t;
+        if (!v) continue;
+        if (open >= 0 && nb[open] === v) { nb[t = open] = v + 1; mg.push(t); open = -1; }
+        else { nb[t = cell(d, l, w++)] = v; open = t; }
+        acts.push([i, t, v]);
+        if (t !== i) moved = true;
+      }
+    }
+    return { from: b, b: nb, acts: acts, mg: mg, moved: moved, d: d };
+  }
+
+  // ---- one demo on the page: its canvas, its button, its clock ----
+  var playing = null;
+  function Demo(fig) {
+    var me = this;
+    this.fig = fig;
+    this.stage = fig.querySelector(".stage");
+    this.board = fig.querySelector(".board");
+    this.go = fig.querySelector(".go");
+    this.run = 0;
+    if (this.go) this.go.addEventListener("click", function () { me.toggle(); });
+  }
+  Demo.prototype.q = function (s) { return this.fig.querySelector(s); };
+  Demo.prototype.poster = function () {           // the board as the page shows it
+    return [].map.call(this.board.children, function (s) { return log2(+s.textContent); });
+  };
+  Demo.prototype.open = function () {
+    if (!this.cv) {
+      this.cv = document.createElement("canvas");
+      this.cv.setAttribute("aria-hidden", "true");
+      this.stage.insertBefore(this.cv, this.go || null);
+      this.cx = this.cv.getContext("2d");
+    }
+    if (playing && playing !== this) playing.stop();
+    playing = this;
+    this.fig.classList.add("on");
+    this.fig.classList.remove("won", "done");
+    if (this.go) this.go.setAttribute("aria-label", "השהיה");
+  };
+  Demo.prototype.button = function (icon, text) {
+    this.fig.classList.remove("on");
+    this.fig.classList.toggle("done", icon === AGAIN);
+    if (playing === this) playing = null;
+    if (!this.go) return;
+    this.go.removeAttribute("aria-label");
+    this.go.innerHTML = "<span>" + icon + text + "</span>";
+  };
+  Demo.prototype.stop = function () { this.run++; this.button(PLAY, "הפעלה"); };
+  Demo.prototype.size = function () {
+    var w = this.stage.clientWidth, r = window.devicePixelRatio || 1, px = Math.round(w * r);
+    if (this.cv.width !== px) { this.cv.width = this.cv.height = px; }
+    this.cx.setTransform(px / w, 0, 0, px / w, 0, 0);
+    this.w = w; this.g = parseFloat(getComputedStyle(this.board).paddingLeft); this.c = (w - 5 * this.g) / 4;
+  };
+  Demo.prototype.box = function (x, y, s, color, rad) {
+    var c = this.cx; c.fillStyle = color; c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, s, s, rad); else c.rect(x, y, s, s);
+    c.fill();
+  };
+  Demo.prototype.tile = function (x, y, v, scale, alpha) {
+    var c = this.cx, s = this.c * scale, X = x + (this.c - s) / 2, Y = y + (this.c - s) / 2, big = GLOW[v];
+    c.globalAlpha = alpha == null ? 1 : alpha;
+    if (big) { c.shadowColor = "rgba(" + big + ",.75)"; c.shadowBlur = 14 * (window.devicePixelRatio || 1); }
+    this.box(X, Y, s, COL[v] || COL[17], 5);
+    c.shadowBlur = 0; c.shadowColor = "transparent";
+    var t = String(Math.pow(2, v)), n = t.length, f = n <= 2 ? .44 : n === 3 ? .36 : n === 4 ? .285 : n === 5 ? .235 : .2;
+    c.fillStyle = v < 3 ? "#776e65" : "#f9f6f2";
+    c.font = "700 " + (s * f) + 'px Rubik2049, "Segoe UI", Arial, sans-serif';
+    c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "ltr";
+    c.fillText(t, X + s / 2, Y + s / 2 + s * .02);
+    c.globalAlpha = 1;
+  };
+  Demo.prototype.x = function (i) { return this.g + (i % 4) * (this.c + this.g); };
+  Demo.prototype.y = function (i) { return this.g + (i >> 2) * (this.c + this.g); };
+  Demo.prototype.empty = function () {
+    this.size();
+    var c = this.cx; c.clearRect(0, 0, this.w, this.w);
+    this.box(0, 0, this.w, "#bbada0", 10);
+    for (var i = 0; i < 16; i++) this.box(this.x(i), this.y(i), this.c, "#cdc1b4", 5);
+  };
+  Demo.prototype.draw = function (b, o) {        // a board at rest; o: dx, dy (a nudge), ghost {i, v}
+    this.empty();
+    o = o || {};
+    for (var i = 0; i < 16; i++) if (b[i]) this.tile(this.x(i) + (o.dx || 0), this.y(i) + (o.dy || 0), b[i], 1, o.dim);
+    if (o.ghost) this.tile(this.x(o.ghost.i), this.y(o.ghost.i), o.ghost.v, .92, .92);
+  };
+  Demo.prototype.mid = function (m, p, sp) {     // p of the way (0..1) through a move m, then the new tile sp
+    var me = this, i;
+    this.empty();
+    if (p < .5) {
+      var e = p * 2; e = 1 - Math.pow(1 - e, 3);
+      m.acts.slice().sort(function (a, b) { return a[2] - b[2]; }).forEach(function (a) {
+        me.tile(me.x(a[0]) + (me.x(a[1]) - me.x(a[0])) * e, me.y(a[0]) + (me.y(a[1]) - me.y(a[0])) * e, a[2], 1);
+      });
+      return;
+    }
+    var q = Math.min(1, (p - .5) / .3);
+    for (i = 0; i < 16; i++)
+      if (m.b[i] && m.mg.indexOf(i) < 0) this.tile(this.x(i), this.y(i), m.b[i], 1);
+    if (sp) this.tile(this.x(sp[0]), this.y(sp[0]), sp[1], .4 + .6 * q, q);
+    m.mg.forEach(function (j) { me.tile(me.x(j), me.y(j), m.b[j], 1 + .13 * Math.sin(Math.PI * q)); });
+  };
+
+  // ---- a scripted demo: steps one after another, dropped when a new run starts ----
+  function Over() {}
+  Demo.prototype.frames = function (ms, fn) {
+    var me = this, run = this.run;
+    return new Promise(function (ok, no) {
+      var t0 = null;
+      (function tick() {
+        requestAnimationFrame(function (t) {
+          if (me.run !== run) return no(new Over());
+          if (t0 === null) t0 = t;
+          var p = Math.min(1, (t - t0) / ms);
+          if (fn) fn(p);
+          p < 1 ? tick() : ok();
+        });
+      })();
+    });
+  };
+  Demo.prototype.move = function (b, d, sp, ms) {   // -> the board after it
+    var me = this, m = slide(b, d), nb = m.b.slice();
+    if (sp) nb[sp[0]] = sp[1];
+    return this.frames(ms, function (p) { me.mid(m, p, sp); }).then(function () { return nb; });
+  };
+  Demo.prototype.script = function (fn) {
+    var me = this;
+    this.run++;
+    this.open();
+    fn().then(function () { me.button(AGAIN, "שוב"); }, function (e) { if (!(e instanceof Over)) throw e; });
+  };
+
+  // ---- 1. the whole game, up to 131072 ----
+  function unpack(text) {                        // LZ: literals, then a copy from before
+    var z = atob(text.trim()), p = 0, o = [];
+    function rd() { for (var n = 0, s = 0, c; ; s += 7) { c = z.charCodeAt(p++); n |= (c & 127) << s; if (c < 128) return n; } }
+    while (p < z.length) {
+      for (var n = rd(); n--;) o.push(z.charCodeAt(p++));
+      if (p >= z.length) break;
+      for (var len = rd(), back = rd(); len--;) o.push(o[o.length - back]);
+    }
+    return o;                                    // a byte a move: where to (2 bits), the new tile's cell (4), 4 or 2 (1)
+  }
+  function game(fig) {
+    var D = new Demo(fig), steps, N, start, marks = {}, slow = [], pos = 0, at = 0, b, raf = 0, last = 0, seen = 0;
+    var count = D.q(".num b"), bar = D.q(".bar i"), chips = [].slice.call(fig.querySelectorAll(".marks button"));
+    var END = 17.5, CRUISE = 1500;
+    function after(b, s) { var nb = slide(b, s & 3).b; nb[s >> 2 & 15] = s >> 6 & 1 ? 2 : 1; return nb; }
+    function load() {
+      if (steps) return;
+      steps = unpack(document.getElementById("game131072").textContent); N = steps.length;
+      start = D.poster(); b = start.slice();
+      for (var i = 0, x = b, top = 0; i < N; i++) {     // once through: where each big tile is made
+        x = after(x, steps[i]);
+        var mx = Math.max.apply(null, x);
+        if (mx > top) { top = mx; marks[mx] = i; if (mx >= 11 && mx < 17) slow.push(i + .5); }
+      }
+    }
+    function speed(p) {                          // moves a second: quick, and slow where it matters
+      var v = Math.min(CRUISE, 3.2 + 1.1 * p);
+      slow.forEach(function (s) { v = Math.min(v, 2.4 + 2.6 * Math.abs(p - s)); });
+      var left = N - END - p;
+      return Math.min(v, left > 0 ? 2 + 2.6 * left : 2);
+    }
+    function to(p) {                             // the board before move floor(p)
+      var i = Math.min(N, Math.floor(p));
+      if (i < at) { b = start.slice(); at = 0; }
+      for (; at < i; at++) b = after(b, steps[at]);
+      pos = p;
+    }
+    function paint(v) {
+      var f = pos - at;
+      if (at < N && v < 16) { var s = steps[at]; D.mid(slide(b, s & 3), f, [s >> 2 & 15, s >> 6 & 1 ? 2 : 1]); }
+      else D.draw(b);
+      count.textContent = num(at);
+      bar.style.width = 100 * pos / N + "%";
+      bar.style.setProperty("--w", pos > 0 ? D.q(".bar").clientWidth + "px" : "100%");
+      var got = at + (f > .5 ? 1 : 0);
+      chips.forEach(function (c) {
+        var on = got > marks[log2(+c.value)];
+        if (on && !c.classList.contains("got") && seen) { c.classList.remove("now"); void c.offsetWidth; c.classList.add("now"); }
+        c.classList.toggle("got", on);
+      });
+      seen = 1;
+    }
+    function tick(t) {
+      if (playing !== D) return;
+      var dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+      var v = speed(pos);
+      to(Math.min(N, pos + v * dt));
+      paint(v);
+      if (pos >= N) {
+        D.draw(b);
+        fig.classList.add("won");
+        D.button(AGAIN, "שוב");
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    function play() { load(); D.open(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+    D.toggle = function () {
+      if (playing === D) { cancelAnimationFrame(raf); D.button(PLAY, "המשך"); return; }
+      if (steps && pos >= N) { seen = 0; to(0); }
+      play();
+    };
+    D.stop = function () { cancelAnimationFrame(raf); D.button(PLAY, "המשך"); };
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        load(); seen = 0;
+        var k = log2(+c.value);
+        to(Math.max(0, k === 17 ? N - END : marks[k] - 3));
+        play();
+      });
+    });
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) {   // scrolled away: it waits
+      if (!es[es.length - 1].isIntersecting && playing === D) D.stop();
+    }).observe(D.stage);
+    return D;
+  }
+
+  // ---- 2. the staircase: a 4 falls, or a 2 ----
+  function stairs(fig) {
+    var D = new Demo(fig), tell = D.q(".tell"), first = D.poster(), hole = 12;
+    var PLAN = [[1, 12], [1, 12], [1, 12], [2, 13], [0, 11], [0, 11], [0, 10], [2, 11], [0, 11], [0, 11], [1, 6], [2, 4], [0, 3], [0, 3], [0]];
+    async function fall(v) {
+      var b = first.slice(), i;
+      tell.textContent = "";
+      D.draw(b);
+      await D.frames(350);
+      b[hole] = v;
+      await D.frames(320, function (p) { D.draw(first); D.tile(D.x(hole), D.y(hole), v, .4 + .6 * p + .25 * Math.sin(Math.PI * p), p); });
+      await D.frames(500, function () { D.draw(b); });
+      if (v === 2) {
+        for (i = 0; i < PLAN.length; i++)
+          b = await D.move(b, PLAN[i][0], PLAN[i].length > 1 ? [PLAN[i][1], 1] : null, Math.max(330, 620 - i * 28));
+        D.draw(b);
+        fig.classList.add("won");
+        tell.textContent = "15 מהלכים, 15 חיבורים, והכול הפך לאריח אחד.";
+        await D.frames(1200);
+      } else {
+        for (i = 0; i < 4; i++)
+          await D.frames(380, function (p) {
+            var s = Math.sin(Math.PI * p) * 6;
+            D.draw(b, { dx: i === LEFT ? -s : i === RIGHT ? s : 0, dy: i === UP ? -s : i === DOWN ? s : 0 });
+          });
+        D.draw(b, { dim: .55 });
+        tell.textContent = "אין אף שני שכנים שווים. המשחק נגמר, צעד אחד לפני הסוף.";
+      }
+    }
+    [].forEach.call(fig.querySelectorAll(".pick button"), function (x) {
+      x.addEventListener("click", function () { D.script(function () { return fall(log2(+x.value)); }); });
+    });
+    return D;
+  }
+
+  // ---- 3. the sum of the board ----
+  function age(fig) {
+    var D = new Demo(fig), box = D.q(".num"), n = D.q(".num b"), plus = D.q(".num em"), tell = D.q(".tell"), first = D.poster();
+    function sum(b) { return b.reduce(function (s, v) { return s + (v ? Math.pow(2, v) : 0); }, 0); }
+    // [direction, the new tile's cell, its rank]
+    var PLAN = [[DOWN, 2, 1], [LEFT, 7, 1], [DOWN, 1, 2], [LEFT, 3, 1], [DOWN, 6, 1], [LEFT, 2, 1], [DOWN, 3, 1], [LEFT, 3, 2]];
+    async function show() {
+      var b = first.slice(), m, s = sum(b), i, v;
+      n.textContent = num(s);
+      for (i = 0; i < PLAN.length; i++) {
+        m = slide(b, PLAN[i][0]); v = PLAN[i][2];
+        tell.textContent = m.mg.length ? "מחליקים ומחברים: הסכום נשאר " + num(s) + "." : "מחליקים: הסכום נשאר " + num(s) + ".";
+        await D.frames(700, function (p) { D.mid(m, p); });
+        await D.frames(650);
+        b = m.b.slice(); b[PLAN[i][1]] = v; s = sum(b);
+        n.textContent = num(s); plus.textContent = "+" + Math.pow(2, v);
+        tell.textContent = "נפל " + Math.pow(2, v) + ", והסכום עלה ל-" + num(s) + ".";
+        box.classList.remove("beat"); plus.classList.remove("hit"); void box.offsetWidth; box.classList.add("beat"); plus.classList.add("hit");
+        await D.frames(300, function (p) { D.mid(m, .5 + .3 * p, [PLAN[i][1], v]); });
+        await D.frames(900);
+      }
+      tell.textContent = "";
+    }
+    D.toggle = function () { if (playing === D) return; D.script(show); };
+    return D;
+  }
+
+  // ---- 4. how it thinks ----
+  function think(fig) {
+    var D = new Demo(fig), first = D.poster(), rows = [].slice.call(fig.querySelectorAll(".ways > div")), tell = D.q(".tell");
+    function score(b) {                          // free cells, equal neighbours, the biggest in a corner
+      var free = 0, pairs = 0, mx = Math.max.apply(null, b);
+      for (var i = 0; i < 16; i++) {
+        if (!b[i]) { free++; continue; }
+        if (i % 4 < 3 && b[i] === b[i + 1]) pairs++;
+        if (i < 12 && b[i] === b[i + 4]) pairs++;
+      }
+      return 5 * free + 4 * pairs + ([0, 3, 12, 15].some(function (c) { return b[c] === mx; }) ? 30 : 0);
+    }
+    function row(r, v) {
+      r.querySelector(".t i").style.width = v == null ? 0 : Math.min(100, v) + "%";
+      r.querySelector(".s").textContent = v == null ? "" : Math.round(v);
+    }
+    async function show() {
+      var best = null, k, j, i, m, tot, w, x;
+      rows.forEach(function (r) { r.className = ""; row(r, null); });
+      for (k = 0; k < rows.length; k++) {
+        m = slide(first, +rows[k].dataset.d);
+        rows[k].className = "best";
+        tell.textContent = "ואם " + rows[k].dataset.n + "?";
+        D.draw(first); await D.frames(450);
+        await D.frames(420, function (p) { D.mid(m, p); });
+        tell.textContent = "כל אריח שיכול ליפול, והציון של כל לוח כזה";
+        tot = 0; w = 0;
+        for (j = 1; j <= 2; j++)
+          for (i = 0; i < 16; i++) {
+            if (m.b[i]) continue;
+            x = m.b.slice(); x[i] = j;
+            tot += (j === 1 ? 9 : 1) * score(x); w += j === 1 ? 9 : 1;
+            row(rows[k], tot / w);
+            D.draw(m.b, { ghost: { i: i, v: j } });
+            await D.frames(j === 1 ? 170 : 90);
+          }
+        rows[k].className = "";
+        if (!best || tot / w > best.v) best = { v: tot / w, k: k, m: m };
+        await D.frames(250);
+      }
+      rows[best.k].className = "best";
+      tell.textContent = "הממוצע הכי גבוה: " + rows[best.k].dataset.n + ". זה המהלך.";
+      D.draw(first); await D.frames(900);
+      await D.frames(600, function (p) { D.mid(best.m, p); });
+      await D.frames(1200);
+    }
+    D.toggle = function () { if (playing === D) return; D.script(show); };
+    return D;
+  }
+
+  var kinds = { game: game, stairs: stairs, age: age, think: think };
+  [].forEach.call(document.querySelectorAll(".live"), function (f) { kinds[f.dataset.demo](f); });
 })();
 </script>
 </body>

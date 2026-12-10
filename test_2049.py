@@ -1945,6 +1945,56 @@ class TestGameFlow(unittest.TestCase):
             gm._cfg_dirty = True; gm._flush_saves(force=True)
             gm.toast = None; gm.new_game(); self.settle()
 
+    def test_the_article_game_is_legal_up_to_131072(self):
+        """The game the article plays (packed in it: LZ, a byte a move) is a
+        real one: every move by the game's own rules, up to 131072 - and the
+        staircase demo too. The packed text is not a script: nothing runs
+        before the reader presses the button."""
+        import base64, re
+        from brain2049 import move
+        with open(os.path.join(_HERE, "article.html"), encoding="utf-8") as f:
+            html = f.read()
+        z = base64.b64decode(re.search(r'<script type="text/plain" id="game131072">([^<]+)<', html).group(1))
+        out, p = bytearray(), 0
+
+        def rd():
+            nonlocal p
+            n = s = 0
+            while True:
+                c = z[p]; p += 1
+                n |= (c & 127) << s; s += 7
+                if c < 128:
+                    return n
+        while p < len(z):
+            n = rd(); out += z[p:p + n]; p += n
+            if p >= len(z):
+                break
+            n, back = rd(), rd()
+            for _ in range(n):
+                out.append(out[-back])
+        self.assertEqual(len(out), 32925)                  # the number the article gives
+        b = (1, 1) + (0,) * 14
+        for i, x in enumerate(out):
+            self.assertLess(max(b), 17)
+            nb, _ = move(b, 4, x & 3)
+            self.assertNotEqual(tuple(nb), tuple(b), "move %d" % i)
+            c = x >> 2 & 15
+            self.assertEqual(nb[c], 0, "move %d" % i)
+            b = tuple(nb[:c]) + (2 if x >> 6 else 1,) + tuple(nb[c + 1:])
+        self.assertEqual(max(b), 17)
+        plan = re.search(r"hole = 12;\s+var PLAN = (\[\[.*?\]\]);", html).group(1)
+        b = tuple(v.bit_length() - 1 for v in (65536, 32768, 16384, 8192, 512, 1024, 2048, 4096,
+                                               256, 128, 64, 32, 4, 4, 8, 16))
+        import json
+        for st in json.loads(plan):
+            nb, _ = move(b, 4, st[0])
+            self.assertNotEqual(tuple(nb), tuple(b))
+            if len(st) > 1:
+                self.assertEqual(nb[st[1]], 0)
+                nb = nb[:st[1]] + (1,) + nb[st[1] + 1:]
+            b = tuple(nb)
+        self.assertEqual(max(b), 17)
+
     def test_the_article_opens_from_settings_and_needs_nothing_outside(self):
         # one HTML file, the font inside it - it reads offline anywhere; it is
         # copied out of the exe (the unpacked folder goes when the game closes)
