@@ -4,7 +4,8 @@
 #   installer / play / basic - on the candidate itself
 # -Build points at a folder holding A\ (previous release) and B\ (candidate).
 # Each run restores the machine to exactly how it was found.
-param([string]$Out, [string]$Build)
+# -Only update,installer runs just those (comma list); empty = all four.
+param([string]$Out, [string]$Build, [string]$Only = '')
 $t = Join-Path $PSScriptRoot 'run_vm_test.ps1'
 $machines = @(@('winapps-w11', 'clean-hebrew-user'), @('csharf-w10', 'clean-w10-hebrew'))
 foreach ($m in $machines) {
@@ -15,6 +16,7 @@ foreach ($m in $machines) {
       @('play',      "$Build\B\2049.exe",       '2049.exe',       'guest_play_test.ps1',      ''),
       @('basic',     "$Build\B\2049.exe",       '2049.exe',       'guest_test.ps1',           ''))) {
     $name, $exe, $exeName, $script, $folders = $run
+    if ($Only -and (($Only -split ',') -notcontains $name)) { continue }
     $dir = Join-Path $Out "$vm-$name"
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $t, '-VMName', $vm, '-Clean', $clean,
            '-Exe', $exe, '-ExeName', $exeName, '-Out', $dir, '-GuestScript', $script)
