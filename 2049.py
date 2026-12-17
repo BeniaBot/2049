@@ -233,7 +233,7 @@ STRINGS = {
         "click_to_set":"\u05dc\u05d7\u05e5 \u05e2\u05dc \u05ea\u05d9\u05d1\u05d4 \u05d5\u05d0\u05d6 \u05e2\u05dc \u05de\u05e7\u05e9 \u05d1\u05de\u05e7\u05dc\u05d3\u05ea. Backspace \u05dc\u05e0\u05d9\u05e7\u05d5\u05d9.",
         "hold":"\u05d4\u05d7\u05d6\u05e7", "tap":"\u05dc\u05d7\u05d9\u05e6\u05d4", "none":"\u05dc\u05dc\u05d0",
         "live_title":"\u05e9\u05d9\u05d0 \u05d1\u05dc\u05d9\u05d9\u05d1",
-        "live_detail":"\u05dc\u05d7\u05d9\u05e6\u05d4 \u2013 \u05e7\u05d5\u05e4\u05e6\u05d9\u05dd \u05dc\u05dc\u05d5\u05d7 \u05de\u05d5\u05db\u05df, \u05db\u05de\u05d4 \u05de\u05d4\u05dc\u05db\u05d9\u05dd \u05dc\u05e4\u05e0\u05d9 \u05d4\u05d0\u05e8\u05d9\u05d7 \u05d4\u05d2\u05d3\u05d5\u05dc (\u05d2\u05dd \u05d4\u05e0\u05d9\u05e7\u05d5\u05d3 \u05ea\u05d5\u05d0\u05dd)",
+        "live_detail":"\u05dc\u05d7\u05d9\u05e6\u05d4 \u2013 \u05dc\u05d5\u05d7 \u05de\u05d5\u05db\u05df, \u05de\u05de\u05e9 \u05dc\u05e4\u05e0\u05d9 \u05d4\u05d0\u05e8\u05d9\u05d7 \u05e9\u05d1\u05d7\u05e8\u05ea\u05dd \u05d1\u05d7\u05e6\u05d9\u05dd",
         "hebrew":"\u05e2\u05d1\u05e8\u05d9\u05ea", "english":"English",
         "mode_infinite":"\u05de\u05e6\u05d1 \u05d0\u05d9\u05e0\u05e1\u05d5\u05e4\u05d9",
         "mode_target":"\u05de\u05e6\u05d1 \u05e2\u05e6\u05d9\u05e8\u05d4 \u05d1-2048",
@@ -505,7 +505,7 @@ STRINGS = {
         "click_to_set":"Click a box, then press any key. Backspace to clear.",
         "hold":"hold", "tap":"tap", "none":"None",
         "live_title":"Live record",
-        "live_detail":"Tap - a ready board, a few moves before the big tile",
+        "live_detail":"Tap - a ready board, just before the tile you pick",
         "hebrew":"\u05e2\u05d1\u05e8\u05d9\u05ea", "english":"English",
         "mode_infinite":"Infinite mode", "mode_target":"Stop-at-2048 mode",
         "sound_on":"Sound on", "sound_off":"Sound off",
@@ -768,6 +768,9 @@ def shape_text(text):
 # "Live record": a tap jumps to a ready board a few moves before this tile,
 # to "make history" in front of whoever sits next to you (live_record_board)
 LIVE_TARGETS = (4096, 8192, 16384)
+# each slot's number is the player's to pick, with arrows on the refuge
+# screen (cfg "live_targets"); the slots keep their names (live_4096...)
+LIVE_CHOICES = (4096, 8192, 16384, 32768, 65536, 131072)
 LIVE_ACTIONS = ["live_%d" % t for t in LIVE_TARGETS]
 ACTION_KEYS = ["smart_spawn","force_2","force_4","spawn_corner","clean_stuck","undo"] + LIVE_ACTIONS
 HOLD_ACTIONS = {"smart_spawn","force_2","force_4","spawn_corner"}
@@ -817,7 +820,9 @@ def live_record_board(n, target, rng=random):
         cols = range(n) if rb % 2 == 0 else range(n - 1, -1, -1)
         path += [(n - 1 - rb, c) for c in cols]
     low = 2
-    while (t - low) + 1 > n * n - 5:        # room to move: 4x4 ends at 8s/16s for the big ones
+    # room to move (4x4 ends at 8s/16s for the big ones), and a run of at
+    # most 12 merges: a big target starts its snake from bigger tiles
+    while (t - low) + 1 > min(n * n - 5, 13):
         low += 1
     chain = [1 << k for k in range(t - 1, low - 1, -1)] + [1 << low]
     grid = [[0] * n for _ in range(n)]
@@ -948,6 +953,7 @@ def default_config():
         # and how many times a window has offered it (Game.INVITE_AFTER)
         "play_secs": 0, "pilot_invites": 0,
         "puzzles_solved": [], "puzzle_at": 0, "puzzle_tip": 0,
+        "live_targets": list(LIVE_TARGETS),
         "profiles":[
             {"map":{}},
             {"map":{"force_4":pygame.K_LSHIFT}},
@@ -1048,6 +1054,10 @@ def _sanitize_config(cfg):
     cfg["puzzles_solved"] = sorted({i for i in ps if i in ids}) if isinstance(ps, list) else []
     pick("puzzle_at", lambda v: isinstance(v, int) and not isinstance(v, bool)
          and 0 <= v < len(PUZZLES))
+    lt = cfg.get("live_targets")
+    if not (isinstance(lt, list) and len(lt) == len(LIVE_TARGETS)
+            and all(v in LIVE_CHOICES and not isinstance(v, bool) for v in lt)):
+        cfg["live_targets"] = list(LIVE_TARGETS)
     pick("puzzle_tip", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 6)
     pick("play_secs", lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 10 ** 9)
     pick("pilot_invites", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 100)
@@ -2802,7 +2812,7 @@ class Game:
     def do_tap_action(self, action):
         self._finish_now()
         if action in LIVE_ACTIONS:
-            self.live_record(int(action[5:]))
+            self.live_record(self.live_target_of(action))
             return
         if action == "undo":
             if self.history:
@@ -4226,12 +4236,13 @@ class Game:
         return row
 
     def _draw_live_card(self, y, row_h, rtl):
-        """The live-record assist: one card, a key box for each target (the
-        target written over its box)."""
+        """The live-record assist: one card, a key box for each slot, and
+        over each box its target between two arrows that change it."""
         L = self.L
         row = pygame.Rect(24, y, self.W-48, row_h)
         self.screen.card((243, 236, 225), row, radius=12, shadow=True)
-        bw, gap = 64, 8
+        bw, gap = 74, 8
+        self.p_live_arrows = []
         boxes_w = len(LIVE_ACTIONS) * bw + (len(LIVE_ACTIONS) - 1) * gap
         bx0 = 34 if rtl else self.W - 40 - boxes_w
         avail = self.W - 40 - boxes_w - 24 - 16
@@ -4247,10 +4258,18 @@ class Game:
             col = TEXT_LIGHT if listening else (TEXT_DARK if nm else BOARD_BG)
             kt = self._clip_text(disp, self.f_tiny, bw - 6, col)
             self.screen.blit(kt, kt.get_rect(center=box.center))
-            tg = self.f_tiny.render(action[5:], True, BOARD_BG)
+            tg = self.f_tiny.render(str(self.live_target_of(action)), True, TEXT_DARK)
+            tw, th = tg.get_width()/self.SS, tg.get_height()/self.SS
             # (a Rect to blit means its centre - so the corner, in logical px)
-            self.screen.blit(tg, (box.centerx - tg.get_width()/2/self.SS,
-                                  by - 1 - tg.get_height()/self.SS))
+            self.screen.blit(tg, (box.centerx - tw/2, by - 1 - th))
+            # drawn chevrons (text ones get mirrored in Hebrew): right = bigger
+            cy = by - 1 - th/2
+            for d in (-1, 1):
+                cx = box.centerx + d * (tw/2 + 8)
+                self.screen.polygon(TEXT_DARK, [(cx - 4*d, cy - 6), (cx + 4*d, cy),
+                                                (cx - 4*d, cy + 6)])
+                hit = pygame.Rect(0, 0, 20, 16); hit.center = (cx, cy)
+                self.p_live_arrows.append((action, d, hit))
             self.p_rows.append((action, box))
         tt = self.f_small.render(self.shape(L("live_title")), True, TEXT_DARK)
         tg = self.f_tiny.render(self.shape(L("tap")), True, (110, 155, 110))
@@ -5693,6 +5712,17 @@ class Game:
             if r.inflate(4, 4).collidepoint(pos):
                 self._pp_cell(i); return
 
+    def live_target_of(self, action):
+        """The tile a live-record slot makes (picked on the refuge screen)."""
+        return self.cfg["live_targets"][LIVE_ACTIONS.index(action)]
+
+    def shift_live_target(self, action, delta):
+        """The refuge screen's arrows: the slot's next / previous number."""
+        i = LIVE_ACTIONS.index(action)
+        k = LIVE_CHOICES.index(self.cfg["live_targets"][i])
+        self.cfg["live_targets"][i] = LIVE_CHOICES[(k + delta) % len(LIVE_CHOICES)]
+        self.cheat_dirty = True          # saved on leaving, like the keys
+
     def live_record(self, target):
         """The 'live record' assist: this board is swapped for one a few
         moves before `target` (see live_record_board). A cheat like any
@@ -5999,6 +6029,9 @@ class Game:
                 self.cfg["count_cheats_in_best"] = not self.cfg.get("count_cheats_in_best", False)
                 self.cheat_dirty = True
                 return
+            for action, d, hit in getattr(self, "p_live_arrows", []):
+                if hit.collidepoint(e.pos):
+                    self.shift_live_target(action, d); return
             for action,box in self.p_rows:
                 if box.collidepoint(e.pos):
                     self.start_key_capture(action); return

@@ -1812,7 +1812,7 @@ class TestGameFlow(unittest.TestCase):
         from collections import deque
         rng = random.Random(2)
         for n in g.BOARD_SIZES:
-            for T in g.LIVE_TARGETS:
+            for T in g.LIVE_CHOICES:                 # up to 131072, every size
                 for _ in range(3):
                     grid, score, moves = g.live_record_board(n, T, rng)
                     flat = [v for r in grid for v in r]
@@ -1874,10 +1874,15 @@ class TestGameFlow(unittest.TestCase):
             # 8 and 1 = 8192 and 16384
             self.key(pygame.K_8); self.assertEqual(gm.board.max_tile(), 4096)
             self.key(pygame.K_1); self.assertEqual(gm.board.max_tile(), 8192)
+            # a slot makes the number picked for it - up to 131072
+            gm.cfg["live_targets"] = [4096, 8192, 131072]
+            self.key(pygame.K_1); self.assertEqual(gm.board.max_tile(), 65536)
+            self.assertEqual(gm._live_target, 131072)
             # a new game ends the help
             gm.new_game(); self.assertIsNone(gm._live_target)
         finally:
             gm._live_target = None
+            gm.cfg["live_targets"] = list(g.LIVE_TARGETS)
             self.set_board([[2, 0, 0, 0], Z, Z, Z])
 
     def press(self, kind, pos):
@@ -2560,6 +2565,13 @@ class TestGameFlow(unittest.TestCase):
             self.set_board([[2, 0, 0, 0], Z, Z, Z])
             gm._cfg_dirty = True; gm._flush_saves(force=True)   # nothing fake left on disk
 
+    def test_live_targets_in_the_config(self):
+        ok = g._sanitize_config(dict(g.default_config(), live_targets=[131072, 4096, 65536]))
+        self.assertEqual(ok["live_targets"], [131072, 4096, 65536])
+        for bad in (None, "x", [4096, 8192], [4096, 8192, 1000], [True, 8192, 16384], [4096, 8192, 262144]):
+            c = g._sanitize_config(dict(g.default_config(), live_targets=bad))
+            self.assertEqual(c["live_targets"], list(g.LIVE_TARGETS), bad)
+
     def test_live_record_slots_on_the_refuge_screen(self):
         gm = self.game
         try:
@@ -2585,6 +2597,26 @@ class TestGameFlow(unittest.TestCase):
                 self.key(pygame.K_9)
                 self.assertEqual(gm.profile()["map"]["live_8192"], pygame.K_9)
                 gm.profile()["map"]["live_8192"] = pygame.K_8
+                # the arrows over a slot pick its number: right = bigger,
+                # round from the top; the keys stay as they were
+                arrows = {(a, d): r for a, d, r in gm.p_live_arrows}
+                self.assertEqual(len(arrows), 2 * len(g.LIVE_ACTIONS))
+                for r in arrows.values():
+                    self.assertFalse(any(r.colliderect(b) for b in live))
+                def click(a, d):
+                    x, y = arrows[(a, d)].center
+                    gm.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": (x * vs, y * vs), "button": 1}))
+                    gm.draw_preferences()
+                for _ in range(3):
+                    click("live_16384", 1)
+                self.assertEqual(gm.cfg["live_targets"], [4096, 8192, 131072])
+                click("live_16384", 1)
+                self.assertEqual(gm.cfg["live_targets"][2], 4096)
+                click("live_4096", -1)
+                self.assertEqual(gm.cfg["live_targets"][0], 131072)
+                self.assertIsNone(gm.capturing_action)
+                self.assertEqual(gm.profile()["map"]["live_8192"], pygame.K_8)
+                gm.cfg["live_targets"] = list(g.LIVE_TARGETS)
                 gm.cheat_dirty = False; gm.state = "game"
         finally:
             gm.cfg["language"] = "he"; gm.state = "game"; gm.capturing_action = None
