@@ -27,7 +27,7 @@ import sys
 from diag_common import B, ROOT, policy_corner_human, policy_lazy_corner, spawn
 
 # moves -> how many quiet puzzles, how many with new tiles
-PLAN = [(2, 4, 3), (3, 7, 4), (4, 7, 4), (5, 5, 4), (6, 4, 4)]
+PLAN = [(2, 4, 3), (3, 7, 4), (4, 7, 4), (5, 5, 5), (6, 4, 4)]
 
 
 def drop(b, seed):
